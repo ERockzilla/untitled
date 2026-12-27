@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import type { MazeGrid, CharacterType } from '../../lib/mazeUtils';
 import {
     generateMaze,
@@ -7,8 +7,26 @@ import {
     getStartPosition,
     CHARACTERS,
 } from '../../lib/mazeUtils';
-import { useTheme } from '../../lib/ThemeContext';
+import { useTheme } from '../../lib/useTheme';
+import {
+    loadCalibration,
+    needsOrientationPermission,
+    requestDeviceOrientationPermission,
+    type CalibrationData,
+} from '../../lib/tiltCalibration';
 import { DPad } from './DPad';
+
+function getDefaultZoom(size: number): number {
+    if (size >= 35) return 2.5;
+    if (size >= 20) return 1.5;
+    return 1;
+}
+
+function detectMobileViewport(): boolean {
+    if (typeof window === 'undefined') return false;
+    const hasTouchScreen = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    return hasTouchScreen && window.innerWidth <= 1024;
+}
 
 interface MazeRunnerProps {
     size: number;
@@ -23,16 +41,8 @@ export function MazeRunner({ size, character, controlMode, loopFactor = 0.1, onC
     const { theme } = useTheme();
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
-    const [maze, setMaze] = useState<MazeGrid | null>(null);
-    const [playerPos, setPlayerPos] = useState({ x: 0, y: 0 });
-    const [velocity, setVelocity] = useState({ x: 0, y: 0 });
-    const [isPlaying, setIsPlaying] = useState(false);
-    const [startTime, setStartTime] = useState<number | null>(null);
-    const [elapsedTime, setElapsedTime] = useState(0);
     const [viewportSize, setViewportSize] = useState(400);
-    const [tiltPermission, setTiltPermission] = useState<'granted' | 'denied' | 'prompt'>('prompt');
-    const [zoom, setZoom] = useState(1); // 1 = full maze visible, 2 = zoomed in 2x, etc.
-    const [cameraOffset, setCameraOffset] = useState({ x: 0, y: 0 });
+    const [zoom, setZoom] = useState<number>(() => getDefaultZoom(size));
 
     // Calculate base cell size assuming full maze visible
     const baseCellSize = viewportSize / size;
@@ -40,30 +50,26 @@ export function MazeRunner({ size, character, controlMode, loopFactor = 0.1, onC
     const cellSize = baseCellSize * zoom;
     const playerRadius = cellSize * 0.35;
 
+    const [maze, setMaze] = useState<MazeGrid>(() => generateMaze(size, size, loopFactor));
+    const [playerPos, setPlayerPos] = useState<{ x: number; y: number }>(() =>
+        getStartPosition(maze, (400 / size) * getDefaultZoom(size))
+    );
+    const [velocity, setVelocity] = useState({ x: 0, y: 0 });
+    const [isPlaying, setIsPlaying] = useState(true);
+    const [startTime, setStartTime] = useState<number>(() => Date.now());
+    const [elapsedTime, setElapsedTime] = useState(0);
+    const [tiltPermission, setTiltPermission] = useState<'granted' | 'denied' | 'prompt'>(() => {
+        if (controlMode !== 'tilt') return 'denied';
+        return needsOrientationPermission() ? 'prompt' : 'granted';
+    });
+
     // Detect mobile - use touch capability AND screen size
-    const [isMobile, setIsMobile] = useState(false);
+    const [isMobile, setIsMobile] = useState<boolean>(() => detectMobileViewport());
     useEffect(() => {
-        const checkMobile = () => {
-            const hasTouchScreen = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-            const isSmallScreen = window.innerWidth <= 1024;
-            setIsMobile(hasTouchScreen && isSmallScreen);
-        };
-        checkMobile();
+        const checkMobile = () => setIsMobile(detectMobileViewport());
         window.addEventListener('resize', checkMobile);
         return () => window.removeEventListener('resize', checkMobile);
     }, []);
-
-    // Initialize maze
-    useEffect(() => {
-        const newMaze = generateMaze(size, size, loopFactor);
-        setMaze(newMaze);
-        const startPos = getStartPosition(newMaze, cellSize);
-        setPlayerPos(startPos);
-        setVelocity({ x: 0, y: 0 });
-        setIsPlaying(true);
-        setStartTime(Date.now());
-        setElapsedTime(0);
-    }, [size, cellSize]);
 
     // Update viewport size based on container
     useEffect(() => {
@@ -79,36 +85,15 @@ export function MazeRunner({ size, character, controlMode, loopFactor = 0.1, onC
         return () => window.removeEventListener('resize', updateSize);
     }, []);
 
-    // Auto-zoom for larger mazes
-    useEffect(() => {
-        if (size >= 35) {
-            setZoom(2.5); // Zoom in more for extreme
-        } else if (size >= 20) {
-            setZoom(1.5); // Zoom in for hard
-        } else {
-            setZoom(1); // Full view for easy/medium
-        }
-    }, [size]);
-
-    // Update camera to follow player when zoomed in
-    useEffect(() => {
-        if (zoom > 1 && maze) {
-            const mazeWidth = maze.cols * cellSize;
-            const mazeHeight = maze.rows * cellSize;
-            const halfViewport = viewportSize / 2;
-
-            // Center camera on player
-            let offsetX = playerPos.x - halfViewport;
-            let offsetY = playerPos.y - halfViewport;
-
-            // Clamp to maze boundaries
-            offsetX = Math.max(0, Math.min(offsetX, mazeWidth - viewportSize));
-            offsetY = Math.max(0, Math.min(offsetY, mazeHeight - viewportSize));
-
-            setCameraOffset({ x: offsetX, y: offsetY });
-        } else {
-            setCameraOffset({ x: 0, y: 0 });
-        }
+    // Derive camera offset to follow player when zoomed in
+    const cameraOffset = useMemo(() => {
+        if (zoom <= 1) return { x: 0, y: 0 };
+        const mazeWidth = maze.cols * cellSize;
+        const mazeHeight = maze.rows * cellSize;
+        const halfViewport = viewportSize / 2;
+        const offsetX = Math.max(0, Math.min(playerPos.x - halfViewport, mazeWidth - viewportSize));
+        const offsetY = Math.max(0, Math.min(playerPos.y - halfViewport, mazeHeight - viewportSize));
+        return { x: offsetX, y: offsetY };
     }, [playerPos, zoom, maze, cellSize, viewportSize]);
 
     // Handle zoom with scroll wheel
@@ -131,38 +116,13 @@ export function MazeRunner({ size, character, controlMode, loopFactor = 0.1, onC
         return () => clearInterval(interval);
     }, [isPlaying, startTime]);
 
-    // Load calibration data from localStorage
-    interface CalibrationData {
-        neutralBeta: number;
-        neutralGamma: number;
-        sensitivity: number;
-        deadzone: number;
-        timestamp: number;
-    }
+    // Load validated calibration data from localStorage lazily
+    const [calibration] = useState<CalibrationData | null>(() => loadCalibration());
 
-    const [calibration, setCalibration] = useState<CalibrationData | null>(null);
-    useEffect(() => {
-        try {
-            const saved = localStorage.getItem('maze_tilt_calibration');
-            if (saved) {
-                const data = JSON.parse(saved);
-                // Check if calibration is less than 24 hours old
-                if (Date.now() - data.timestamp < 24 * 60 * 60 * 1000) {
-                    setCalibration(data);
-                }
-            }
-        } catch {
-            // Ignore parse errors
-        }
+    const handleEnableTilt = useCallback(async () => {
+        const result = await requestDeviceOrientationPermission();
+        setTiltPermission(result);
     }, []);
-
-    // Auto-grant tilt permission since it's now handled in MazeSelection
-    useEffect(() => {
-        if (controlMode === 'tilt') {
-            // Permission was already requested in MazeSelection, so just enable
-            setTiltPermission('granted');
-        }
-    }, [controlMode]);
 
     // Tilt controls - uses calibration data for better accuracy
     useEffect(() => {
@@ -456,7 +416,7 @@ export function MazeRunner({ size, character, controlMode, loopFactor = 0.1, onC
             ctx.fillText(charData.emoji, playerPos.x, playerPos.y);
         }
 
-    }, [maze, playerPos, cellSize, character, theme, size, cameraOffset, viewportSize]);
+    }, [maze, playerPos, cellSize, playerRadius, character, theme, size, cameraOffset, viewportSize]);
 
     const formatTimeDisplay = (ms: number) => {
         const seconds = Math.floor(ms / 1000);
@@ -506,12 +466,22 @@ export function MazeRunner({ size, character, controlMode, loopFactor = 0.1, onC
             </div>
 
             {/* Instructions */}
-            <div className="flex-shrink-0 text-xs text-subtle text-center pb-2">
-                {isMobile
-                    ? (controlMode === 'tilt'
-                        ? 'Tilt your device or use D-pad below'
-                        : 'Use the D-pad below')
-                    : 'Use arrow keys or WASD'}
+            <div className="flex-shrink-0 text-xs text-subtle text-center pb-2 flex items-center gap-2">
+                <span>
+                    {isMobile
+                        ? (controlMode === 'tilt'
+                            ? 'Tilt your device or use D-pad below'
+                            : 'Use the D-pad below')
+                        : 'Use arrow keys or WASD'}
+                </span>
+                {controlMode === 'tilt' && tiltPermission === 'prompt' && (
+                    <button
+                        onClick={handleEnableTilt}
+                        className="px-2.5 py-1 rounded bg-cyan-500 text-void font-semibold hover:bg-cyan-400 transition-colors"
+                    >
+                        Enable Tilt
+                    </button>
+                )}
             </div>
 
             {/* Maze canvas container - takes remaining space */}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
     generatePuzzle,
     checkSolution,
@@ -35,19 +35,42 @@ interface MoveHistory {
     newValue: number;
 }
 
+function createSudokuState(diff: 'easy' | 'medium' | 'hard') {
+    const newPuzzle = generatePuzzle(diff);
+    return {
+        puzzle: newPuzzle,
+        board: newPuzzle.puzzle.map(row => [...row]),
+        givenCells: newPuzzle.puzzle.map(row => row.map(cell => cell !== 0)),
+    };
+}
+
 export function Sudoku({ difficulty = 'medium', onComplete, onNewGame }: SudokuProps) {
-    const [puzzle, setPuzzle] = useState<SudokuPuzzle | null>(null);
-    const [board, setBoard] = useState<SudokuBoard>([]);
-    const [notes, setNotes] = useState<SudokuNotes>(createEmptyNotes());
-    const [givenCells, setGivenCells] = useState<boolean[][]>([]);
+    const [initialState] = useState(() => createSudokuState(difficulty));
+    const [puzzle, setPuzzle] = useState<SudokuPuzzle>(initialState.puzzle);
+    const [board, setBoard] = useState<SudokuBoard>(initialState.board);
+    const [notes, setNotes] = useState<SudokuNotes>(createEmptyNotes);
+    const [givenCells, setGivenCells] = useState<boolean[][]>(initialState.givenCells);
     const [selectedCell, setSelectedCell] = useState<[number, number] | null>(null);
     const [notesMode, setNotesMode] = useState(false);
-    const [conflicts, setConflicts] = useState<Set<string>>(new Set());
-    const [isComplete, setIsComplete] = useState(false);
-    const [startTime, setStartTime] = useState<number>(0);
     const [elapsedTime, setElapsedTime] = useState(0);
     const [moveHistory, setMoveHistory] = useState<MoveHistory[]>([]);
-    const [cellSize, setCellSize] = useState(getCellSize());
+    const [cellSize, setCellSize] = useState(getCellSize);
+    const [prevDifficulty, setPrevDifficulty] = useState(difficulty);
+    const startTimeRef = useRef<number>(0);
+    const celebratedPuzzleRef = useRef<SudokuPuzzle | null>(null);
+
+    // Reset when difficulty prop changes
+    if (prevDifficulty !== difficulty) {
+        setPrevDifficulty(difficulty);
+        const next = createSudokuState(difficulty);
+        setPuzzle(next.puzzle);
+        setBoard(next.board);
+        setNotes(createEmptyNotes());
+        setGivenCells(next.givenCells);
+        setSelectedCell(null);
+        setElapsedTime(0);
+        setMoveHistory([]);
+    }
 
     // Update cell size on window resize
     useEffect(() => {
@@ -58,44 +81,25 @@ export function Sudoku({ difficulty = 'medium', onComplete, onNewGame }: SudokuP
 
     // Generate new puzzle
     const newGame = useCallback((diff: 'easy' | 'medium' | 'hard') => {
-        const newPuzzle = generatePuzzle(diff);
-        setPuzzle(newPuzzle);
-        setBoard(newPuzzle.puzzle.map(row => [...row]));
+        const next = createSudokuState(diff);
+        setPuzzle(next.puzzle);
+        setBoard(next.board);
         setNotes(createEmptyNotes());
-        setGivenCells(newPuzzle.puzzle.map(row => row.map(cell => cell !== 0)));
+        setGivenCells(next.givenCells);
         setSelectedCell(null);
-        setConflicts(new Set());
-        setIsComplete(false);
-        setStartTime(Date.now());
         setElapsedTime(0);
+        setMoveHistory([]);
+        startTimeRef.current = Date.now();
         onNewGame?.();
     }, [onNewGame]);
 
-    // Initialize game
-    useEffect(() => {
-        newGame(difficulty);
-    }, [difficulty, newGame]);
-
-    // Timer
-    useEffect(() => {
-        if (isComplete || !startTime) return;
-
-        const interval = setInterval(() => {
-            setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
-        }, 1000);
-
-        return () => clearInterval(interval);
-    }, [startTime, isComplete]);
-
-    // Update conflicts when board changes
-    useEffect(() => {
-        if (!puzzle) return;
-
+    // Derive conflicts from board
+    const conflicts = useMemo(() => {
         const newConflicts = new Set<string>();
 
         for (let row = 0; row < 9; row++) {
             for (let col = 0; col < 9; col++) {
-                if (board[row][col] !== 0) {
+                if (board[row]?.[col] !== 0) {
                     const cellConflicts = findConflicts(board, row, col);
                     if (cellConflicts.length > 0) {
                         newConflicts.add(`${row},${col}`);
@@ -105,12 +109,37 @@ export function Sudoku({ difficulty = 'medium', onComplete, onNewGame }: SudokuP
             }
         }
 
-        setConflicts(newConflicts);
+        return newConflicts;
+    }, [board]);
 
-        // Check for completion
+    // Derive completion state
+    const isComplete = useMemo(() => {
         const result = checkSolution(board, puzzle.solution);
-        if (result.isComplete && result.isCorrect) {
-            setIsComplete(true);
+        return result.isComplete && result.isCorrect;
+    }, [board, puzzle.solution]);
+
+    // Initialize start time for each puzzle
+    useEffect(() => {
+        startTimeRef.current = Date.now();
+    }, [puzzle]);
+
+    // Timer
+    useEffect(() => {
+        if (isComplete) return;
+
+        const interval = setInterval(() => {
+            if (startTimeRef.current) {
+                setElapsedTime(Math.floor((Date.now() - startTimeRef.current) / 1000));
+            }
+        }, 1000);
+
+        return () => clearInterval(interval);
+    }, [puzzle, isComplete]);
+
+    // Handle completion side effects once per puzzle
+    useEffect(() => {
+        if (isComplete && celebratedPuzzleRef.current !== puzzle) {
+            celebratedPuzzleRef.current = puzzle;
 
             // 🎉 Celebration!
             hapticFeedback('heavy');
@@ -128,7 +157,7 @@ export function Sudoku({ difficulty = 'medium', onComplete, onNewGame }: SudokuP
 
             onComplete?.(elapsedTime);
         }
-    }, [board, puzzle, elapsedTime, onComplete]);
+    }, [isComplete, puzzle, elapsedTime, onComplete]);
 
     // Handle number input
     const inputNumber = useCallback((num: number) => {

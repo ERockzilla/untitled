@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { getDailyWord, getRandomWord } from '../../lib/wordleWords';
 import { launchConfetti, showAchievement, screenShake } from '../../lib/useEasterEggs';
 import { hapticFeedback } from '../../lib/useTouchControls';
@@ -53,7 +53,10 @@ function evaluateGuess(guess: string, target: string): LetterState[] {
 }
 
 export function Wordle({ mode = 'random', onComplete }: WordleProps) {
-    const [targetWord, setTargetWord] = useState('');
+    // The parent remounts this component (via key) when the mode changes.
+    const [targetWord, setTargetWord] = useState(() =>
+        mode === 'daily' ? getDailyWord() : getRandomWord()
+    );
     const [guesses, setGuesses] = useState<GuessLetter[][]>([]);
     const [currentGuess, setCurrentGuess] = useState('');
     const [gameState, setGameState] = useState<'playing' | 'won' | 'lost'>('playing');
@@ -61,6 +64,16 @@ export function Wordle({ mode = 'random', onComplete }: WordleProps) {
     const [shake, setShake] = useState(false);
     const [message, setMessage] = useState('');
     const [revealRow, setRevealRow] = useState(-1);
+
+    // Input bookkeeping lives in refs so key handlers always see the latest values,
+    // even when several key events arrive before React re-renders. Without this a
+    // fast typist could queue hidden extra letters and get a bogus "Not enough letters".
+    const targetRef = useRef(targetWord);
+    const guessRef = useRef('');
+    const guessCountRef = useRef(0);
+    const revealingRef = useRef(false);
+    const finishedRef = useRef(false);
+    const gameIdRef = useRef(0);
 
     // Color-blind mode for accessibility (stores in localStorage)
     const [colorBlindMode, setColorBlindMode] = useState(() => {
@@ -82,6 +95,12 @@ export function Wordle({ mode = 'random', onComplete }: WordleProps) {
     // Initialize game
     const newGame = useCallback((gameMode: 'daily' | 'random') => {
         const word = gameMode === 'daily' ? getDailyWord() : getRandomWord();
+        targetRef.current = word;
+        guessRef.current = '';
+        guessCountRef.current = 0;
+        revealingRef.current = false;
+        finishedRef.current = false;
+        gameIdRef.current += 1;
         setTargetWord(word);
         setGuesses([]);
         setCurrentGuess('');
@@ -90,10 +109,6 @@ export function Wordle({ mode = 'random', onComplete }: WordleProps) {
         setMessage('');
         setRevealRow(-1);
     }, []);
-
-    useEffect(() => {
-        newGame(mode);
-    }, [mode, newGame]);
 
     // Update keyboard state after guess
     const updateKeyboard = useCallback((guess: string, states: LetterState[]) => {
@@ -115,37 +130,54 @@ export function Wordle({ mode = 'random', onComplete }: WordleProps) {
 
     // Submit guess
     const submitGuess = useCallback(() => {
-        if (currentGuess.length !== WORD_LENGTH) {
+        // Ignore Enter while the previous row is still flipping
+        if (revealingRef.current) return;
+
+        const guess = guessRef.current;
+        if (guess.length !== WORD_LENGTH) {
             setMessage('Not enough letters');
             setShake(true);
             setTimeout(() => setShake(false), 300);
             return;
         }
 
-        const states = evaluateGuess(currentGuess, targetWord);
-        const newGuess: GuessLetter[] = currentGuess.split('').map((letter, i) => ({
+        const target = targetRef.current;
+        const gameId = gameIdRef.current;
+        const attempts = guessCountRef.current + 1;
+        const won = guess === target;
+        const lost = !won && attempts >= MAX_GUESSES;
+        const states = evaluateGuess(guess, target);
+        const newGuess: GuessLetter[] = guess.split('').map((letter, i) => ({
             letter,
             state: states[i],
         }));
 
+        guessCountRef.current = attempts;
+        guessRef.current = '';
+        revealingRef.current = true;
+        if (won || lost) finishedRef.current = true;
+
         setGuesses(prev => [...prev, newGuess]);
-        setRevealRow(guesses.length);
+        setRevealRow(attempts - 1);
         setCurrentGuess('');
         setMessage('');
 
         // Update keyboard after animation
         setTimeout(() => {
-            updateKeyboard(currentGuess, states);
+            // A new game was started while this row was revealing
+            if (gameIdRef.current !== gameId) return;
+
+            revealingRef.current = false;
+            updateKeyboard(guess, states);
             setRevealRow(-1);
 
             // Check win/lose with celebrations!
-            if (currentGuess === targetWord) {
+            if (won) {
                 setGameState('won');
                 hapticFeedback('heavy');
                 launchConfetti({ particleCount: 200, spread: 100 });
 
                 // Different achievements based on attempts
-                const attempts = guesses.length + 1;
                 if (attempts === 1) {
                     showAchievement('GENIUS!', 'First try!', '🧠');
                 } else if (attempts === 2) {
@@ -157,29 +189,31 @@ export function Wordle({ mode = 'random', onComplete }: WordleProps) {
                 }
 
                 onComplete?.(true, attempts);
-            } else if (guesses.length + 1 >= MAX_GUESSES) {
+            } else if (lost) {
                 setGameState('lost');
                 screenShake('medium');
-                setMessage(`The word was ${targetWord}`);
+                setMessage(`The word was ${target}`);
                 onComplete?.(false, MAX_GUESSES);
             }
         }, WORD_LENGTH * 300 + 200);
-    }, [currentGuess, targetWord, guesses.length, updateKeyboard, onComplete]);
+    }, [updateKeyboard, onComplete]);
 
-    // Handle keyboard input
+    // Handle keyboard input (on-screen and physical)
     const handleKey = useCallback((key: string) => {
-        if (gameState !== 'playing') return;
+        if (finishedRef.current) return;
 
         if (key === 'ENTER') {
             submitGuess();
         } else if (key === '⌫' || key === 'BACKSPACE') {
-            setCurrentGuess(prev => prev.slice(0, -1));
+            guessRef.current = guessRef.current.slice(0, -1);
+            setCurrentGuess(guessRef.current);
             setMessage('');
-        } else if (key.length === 1 && key.match(/[A-Z]/i) && currentGuess.length < WORD_LENGTH) {
-            setCurrentGuess(prev => prev + key.toUpperCase());
+        } else if (/^[A-Z]$/i.test(key) && guessRef.current.length < WORD_LENGTH) {
+            guessRef.current += key.toUpperCase();
+            setCurrentGuess(guessRef.current);
             setMessage('');
         }
-    }, [currentGuess, gameState, submitGuess]);
+    }, [submitGuess]);
 
     // Physical keyboard
     useEffect(() => {
@@ -191,7 +225,11 @@ export function Wordle({ mode = 'random', onComplete }: WordleProps) {
                 (e.target instanceof HTMLElement && e.target.isContentEditable)) {
                 return;
             }
-            if (e.metaKey || e.ctrlKey) return;
+            if (e.metaKey || e.ctrlKey || e.altKey) return;
+            // Let Enter activate a focused button or link instead of also submitting a guess
+            if (e.key === 'Enter' && (e.repeat || e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement)) {
+                return;
+            }
             handleKey(e.key.toUpperCase());
         };
 
@@ -235,8 +273,8 @@ export function Wordle({ mode = 'random', onComplete }: WordleProps) {
                     <div
                         key={j}
                         className={`
-              w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center relative
-              text-2xl font-bold uppercase rounded-lg
+              w-[min(3.5rem,15vw,7.4dvh)] h-[min(3.5rem,15vw,7.4dvh)] sm:w-16 sm:h-16 flex items-center justify-center relative
+              text-xl sm:text-2xl font-bold uppercase rounded-lg
               transition-all duration-300
               ${state === 'empty' ? 'border-2 border-muted' : ''}
               ${state === 'tbd' ? 'border-2 border-subtle bg-elevated' : ''}
@@ -272,7 +310,7 @@ export function Wordle({ mode = 'random', onComplete }: WordleProps) {
     // Render keyboard
     const renderKeyboard = () => {
         return KEYBOARD_ROWS.map((row, rowIndex) => (
-            <div key={rowIndex} className="flex gap-1 justify-center">
+            <div key={rowIndex} className="flex gap-1 justify-center w-full">
                 {row.map(key => {
                     const state = keyboardState[key];
                     const isWide = key === 'ENTER' || key === '⌫';
@@ -280,11 +318,17 @@ export function Wordle({ mode = 'random', onComplete }: WordleProps) {
                     return (
                         <button
                             key={key}
-                            onClick={() => handleKey(key)}
+                            type="button"
+                            aria-label={key === '⌫' ? 'Backspace' : key === 'ENTER' ? 'Enter' : key}
+                            onClick={(e) => {
+                                handleKey(key);
+                                // Drop focus so a physical Enter press does not re-trigger this key
+                                e.currentTarget.blur();
+                            }}
                             className={`
-                ${isWide ? 'px-3 sm:px-4' : 'w-8 sm:w-10'} 
-                h-12 sm:h-14 rounded-lg font-bold text-sm sm:text-base
-                transition-colors
+                ${isWide ? 'flex-[1.6] max-w-16 text-xs sm:text-sm' : 'flex-1 max-w-10 text-sm sm:text-base'}
+                min-w-0 h-[min(3rem,6.8dvh)] sm:h-14 rounded-lg font-bold
+                transition-colors touch-manipulation select-none
                 ${state ? `${getStateColor(state)} text-white` : 'bg-elevated text-text hover:bg-muted'}
               `}
                         >
@@ -297,7 +341,7 @@ export function Wordle({ mode = 'random', onComplete }: WordleProps) {
     };
 
     return (
-        <div className="flex flex-col items-center gap-4">
+        <div className="flex flex-col items-center gap-2 sm:gap-4 w-full">
             {/* Message */}
             <div className="h-8 flex items-center justify-center">
                 {message && (
@@ -333,7 +377,7 @@ export function Wordle({ mode = 'random', onComplete }: WordleProps) {
             )}
 
             {/* Keyboard */}
-            <div className="flex flex-col gap-1.5 mt-4">
+            <div className="flex flex-col gap-1.5 mt-2 sm:mt-4 w-full max-w-[30rem]">
                 {renderKeyboard()}
             </div>
 
@@ -351,18 +395,6 @@ export function Wordle({ mode = 'random', onComplete }: WordleProps) {
                 </svg>
                 Color-blind mode {colorBlindMode ? 'ON' : 'OFF'}
             </button>
-
-            {/* Shake animation */}
-            <style>{`
-        @keyframes shake {
-          0%, 100% { transform: translateX(0); }
-          10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
-          20%, 40%, 60%, 80% { transform: translateX(4px); }
-        }
-        .animate-shake {
-          animation: shake 0.3s ease-in-out;
-        }
-      `}</style>
         </div>
     );
 }

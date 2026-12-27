@@ -1,0 +1,14 @@
+/* TEAM */
+Maker: Eric
+Contact: eric@medev.ai
+Site: https://rocksystems.cloud
+
+/* THANKS */
+Family, coffee, and everyone who reports bugs responsibly.
+
+/* SITE */
+Stack: React, TypeScript, Vite, Three.js, Supabase, AWS Amplify
+Security: /.well-known/security.txt  |  /.well-known/canary.txt  |  /sec
+
+/* CLUE 3 (rot13) */
+irevsl

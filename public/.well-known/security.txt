@@ -1,0 +1,16 @@
+# RocksSystems security policy (RFC 9116)
+# Found this file? You are our kind of person.
+
+Contact: mailto:eric@medev.ai
+Expires: 2027-12-26T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://rocksystems.cloud/.well-known/security.txt
+Policy: https://github.com/ERockzilla/untitled/blob/main/SECURITY.md
+Acknowledgments: https://rocksystems.cloud/sec
+
+# Scope: rocksystems.cloud and d.rocksystems.cloud. No DoS, no social engineering,
+# no touching other users' data. Good-faith research is welcome.
+#
+# Hidden puzzle: five clues are scattered around this site. Each is one word of a
+# passphrase (joined with hyphens, in order). Verify it at /sec or in the console.
+# Clue 4 (hex): 65766572797468696e67

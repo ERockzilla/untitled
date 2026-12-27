@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { JigsawPuzzle } from '../components/puzzle/JigsawPuzzle';
 import { SlidingPuzzle } from '../components/puzzle/SlidingPuzzle';
-import { useTheme } from '../lib/ThemeContext';
+import { useTheme } from '../lib/useTheme';
 import type { Difficulty } from '../lib/puzzleUtils';
 import { calculateGrid, markComplete, DIFFICULTY_CONFIGS } from '../lib/puzzleUtils';
 
@@ -30,27 +30,30 @@ export function PuzzlePlay() {
 
     const selectedImage = PUZZLE_IMAGES.find(img => img.id === imageId) || PUZZLE_IMAGES[0];
 
-    const [imageDimensions, setImageDimensions] = useState<{ width: number; height: number } | null>(null);
+    // Dimensions are tagged with the image they belong to, so switching images
+    // reads as "not loaded yet" without resetting state inside the effect.
+    const [loadedImage, setLoadedImage] = useState<{ src: string; width: number; height: number } | null>(null);
+    const imageDimensions = loadedImage && loadedImage.src === selectedImage.src ? loadedImage : null;
     const [showCongrats, setShowCongrats] = useState(false);
     const [resetKey, setResetKey] = useState(0);
 
     // Load image dimensions
     useEffect(() => {
-        setImageDimensions(null);
-
+        let cancelled = false;
+        const src = selectedImage.src;
         const img = new Image();
+        // Handlers are attached before src is set, so they fire even for cached images.
         img.onload = () => {
-            setImageDimensions({ width: img.width, height: img.height });
+            if (!cancelled) setLoadedImage({ src, width: img.naturalWidth, height: img.naturalHeight });
         };
         img.onerror = () => {
-            console.error('Failed to load image:', selectedImage.src);
-            setImageDimensions({ width: 800, height: 600 });
+            console.error('Failed to load image:', src);
+            if (!cancelled) setLoadedImage({ src, width: 800, height: 600 });
         };
-        img.src = selectedImage.src;
-
-        if (img.complete && img.naturalWidth > 0) {
-            setImageDimensions({ width: img.naturalWidth, height: img.naturalHeight });
-        }
+        img.src = src;
+        return () => {
+            cancelled = true;
+        };
     }, [selectedImage]);
 
     // Calculate puzzle config
@@ -185,18 +188,6 @@ export function PuzzlePlay() {
                     </div>
                 </div>
             )}
-
-            {/* Animation keyframes */}
-            <style>{`
-                @keyframes bounce-in {
-                    0% { transform: scale(0.5); opacity: 0; }
-                    70% { transform: scale(1.05); }
-                    100% { transform: scale(1); opacity: 1; }
-                }
-                .animate-bounce-in {
-                    animation: bounce-in 0.4s ease-out;
-                }
-            `}</style>
         </div>
     );
 }

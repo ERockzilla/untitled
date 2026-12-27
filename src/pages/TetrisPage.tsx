@@ -1,21 +1,18 @@
 import { Link } from 'react-router-dom';
 import { Tetris } from '../components/games/Tetris';
-import { useTheme } from '../lib/ThemeContext';
+import { useTheme } from '../lib/useTheme';
 import { loadGameStats, recordGameResult } from '../lib/gamesUtils';
-import { useState, useEffect, useCallback } from 'react';
-import { OnboardingOverlay, GAME_HINTS } from '../components/games/OnboardingOverlay';
+import { useState, useCallback } from 'react';
+import { OnboardingOverlay } from '../components/games/OnboardingOverlay';
+import { GAME_HINTS } from '../components/games/OnboardingOverlay.utils';
 
 export function TetrisPage() {
     const { theme, toggleTheme } = useTheme();
-    const [stats, setStats] = useState(loadGameStats('tetris'));
+    const [stats, setStats] = useState(() => loadGameStats('tetris'));
     const [, setCurrentScore] = useState(0);
     const [gameKey, setGameKey] = useState(0); // For forcing game reset
 
-    useEffect(() => {
-        setStats(loadGameStats('tetris'));
-    }, []);
-
-    const handleGameOver = (score: number, _lines: number, _level: number) => {
+    const handleGameOver = (score: number) => {
         // Consider it a "win" if they got at least 1000 points
         const won = score >= 1000;
         const newStats = recordGameResult('tetris', won, score);
@@ -97,7 +94,7 @@ export function TetrisPage() {
             </header>
 
             {/* Main content */}
-            <main className="flex-1 p-3 sm:p-6 flex flex-col items-center justify-start gap-4 overflow-auto">
+            <main className="flex-1 px-3 py-2 sm:p-6 flex flex-col items-center justify-start gap-4 overflow-auto">
                 <Tetris
                     key={gameKey}
                     onGameOver={handleGameOver}

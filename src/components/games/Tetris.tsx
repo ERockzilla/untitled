@@ -73,6 +73,9 @@ const BOARD_WIDTH = 10;
 const BOARD_HEIGHT = 20;
 const DESKTOP_CELL_SIZE = 28;
 const MOBILE_CELL_SIZE = 24; // Increased from 18 for better mobile UX
+const MOBILE_MIN_CELL_SIZE = 14;
+// Page header + stats bar + Hold/Pause row + D-pad + spacing around the board on phones
+const MOBILE_RESERVED_HEIGHT = 430;
 
 // Create empty board
 function createBoard(): (string | null)[][] {
@@ -194,6 +197,10 @@ export function Tetris({ onGameOver, onScoreChange }: TetrisProps) {
     const [isPaused, setIsPaused] = useState(false);
     const [isPlaying, setIsPlaying] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
+    const [viewport, setViewport] = useState(() => ({
+        width: typeof window === 'undefined' ? 390 : window.innerWidth,
+        height: typeof window === 'undefined' ? 844 : window.innerHeight,
+    }));
     const boardContainerRef = useRef<HTMLDivElement>(null);
     const gameAreaRef = useRef<HTMLDivElement>(null);
 
@@ -206,6 +213,7 @@ export function Tetris({ onGameOver, onScoreChange }: TetrisProps) {
             const hasTouchScreen = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
             const isSmallScreen = window.innerWidth <= 768;
             setIsMobile(hasTouchScreen && isSmallScreen);
+            setViewport({ width: window.innerWidth, height: window.innerHeight });
         };
         checkMobile();
         window.addEventListener('resize', checkMobile);
@@ -213,7 +221,17 @@ export function Tetris({ onGameOver, onScoreChange }: TetrisProps) {
     }, []);
 
     // Dynamic cell size based on device
-    const CELL_SIZE = isMobile ? MOBILE_CELL_SIZE : DESKTOP_CELL_SIZE;
+    // On phones the board shrinks to fit the screen so the touch controls below it
+    // stay visible without scrolling.
+    const mobileCellSize = Math.max(
+        MOBILE_MIN_CELL_SIZE,
+        Math.min(
+            MOBILE_CELL_SIZE,
+            Math.floor((viewport.height - MOBILE_RESERVED_HEIGHT) / BOARD_HEIGHT),
+            Math.floor((viewport.width - 24) / BOARD_WIDTH)
+        )
+    );
+    const CELL_SIZE = isMobile ? mobileCellSize : DESKTOP_CELL_SIZE;
 
     // Calculate drop speed based on level
     const dropSpeed = Math.max(100, 1000 - (level - 1) * 100);
@@ -503,10 +521,10 @@ export function Tetris({ onGameOver, onScoreChange }: TetrisProps) {
     };
 
     return (
-        <div className={`flex flex-col items-center ${isMobile ? 'gap-3' : 'gap-0'}`}>
+        <div className={`flex flex-col items-center ${isMobile ? 'gap-2' : 'gap-0'}`}>
             {/* Mobile: Horizontal stats bar above game */}
             {isMobile && (
-                <div className="flex gap-2 w-full justify-center mb-2">
+                <div className="flex gap-2 w-full justify-center">
                     <div className="bg-elevated rounded-lg px-3 py-2 border border-muted text-center min-w-[60px]">
                         <div className="text-[10px] text-subtle">NEXT</div>
                         <div className="flex justify-center">{renderMiniPiece(nextPiece, 10)}</div>
@@ -714,7 +732,7 @@ export function Tetris({ onGameOver, onScoreChange }: TetrisProps) {
             {isMobile && isPlaying && !gameOver && !isPaused && (
                 <div className="w-full flex flex-col items-center gap-2">
                     {/* Swipe instructions */}
-                    <div className="text-xs text-subtle text-center bg-elevated/50 px-3 py-1.5 rounded-full">
+                    <div className="hidden [@media(min-height:800px)]:block text-xs text-subtle text-center bg-elevated/50 px-3 py-1 rounded-full">
                         👆 Tap to rotate • ←→ Swipe to move • ↓ Swipe down to drop
                     </div>
 
@@ -722,14 +740,14 @@ export function Tetris({ onGameOver, onScoreChange }: TetrisProps) {
                     <div className="flex gap-3 justify-center">
                         <button
                             onClick={holdPiece}
-                            className="px-4 py-3 bg-purple-500/20 hover:bg-purple-500/30 rounded-xl text-purple-400 transition-colors border border-purple-500/30 flex items-center gap-2"
+                            className="px-4 py-2 min-h-11 bg-purple-500/20 hover:bg-purple-500/30 rounded-xl text-purple-400 transition-colors border border-purple-500/30 flex items-center gap-2"
                         >
                             <span className="text-lg">📦</span>
                             <span className="text-sm font-medium">Hold</span>
                         </button>
                         <button
                             onClick={() => setIsPaused(true)}
-                            className="px-4 py-3 bg-elevated hover:bg-muted rounded-xl text-text transition-colors border border-muted flex items-center gap-2"
+                            className="px-4 py-2 min-h-11 bg-elevated hover:bg-muted rounded-xl text-text transition-colors border border-muted flex items-center gap-2"
                         >
                             <span className="text-lg">⏸️</span>
                             <span className="text-sm font-medium">Pause</span>
@@ -737,7 +755,7 @@ export function Tetris({ onGameOver, onScoreChange }: TetrisProps) {
                     </div>
 
                     {/* Touch D-pad controls */}
-                    <div ref={boardContainerRef} className="mt-2">
+                    <div ref={boardContainerRef}>
                         <TouchControls
                             onMove={(direction) => {
                                 switch (direction) {
@@ -760,7 +778,7 @@ export function Tetris({ onGameOver, onScoreChange }: TetrisProps) {
                             action1Label="↻"
                             onAction2={hardDrop}
                             action2Label="⬇"
-                            size="large"
+                            size="small"
                         />
                     </div>
                 </div>

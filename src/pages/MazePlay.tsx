@@ -5,17 +5,34 @@ import { MazeScene3D } from '../components/maze/MazeScene3D';
 import type { CharacterType, Difficulty } from '../lib/mazeUtils';
 import { saveScore, formatTime, MAZE_CONFIGS, CHARACTERS } from '../lib/mazeUtils';
 
+function parseDifficulty(raw: string | null): Difficulty {
+    if (raw && raw in MAZE_CONFIGS) return raw as Difficulty;
+    return 'medium';
+}
+
+function parseCharacter(raw: string | null): CharacterType {
+    if (raw && raw in CHARACTERS) return raw as CharacterType;
+    return 'ball';
+}
+
+function parseSize(raw: string | null, fallback: number): number {
+    const parsed = Number.parseInt(raw || '', 10);
+    if (!Number.isFinite(parsed)) return fallback;
+    return Math.max(5, Math.min(50, parsed));
+}
+
 export function MazePlay() {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
 
-    // Get params from URL
-    const size = parseInt(searchParams.get('size') || '12');
-    const character = (searchParams.get('character') as CharacterType) || 'ball';
-    const controlMode = (searchParams.get('controls') as 'tilt' | 'touch') || 'tilt';
-    const difficulty = (searchParams.get('difficulty') as Difficulty) || 'medium';
-    const viewMode = (searchParams.get('view') as '2d' | '3d') || '2d';
+    // Sanitize URL query params so malformed links never crash the renderer
+    const difficulty = parseDifficulty(searchParams.get('difficulty'));
+    const size = parseSize(searchParams.get('size'), MAZE_CONFIGS[difficulty].size);
+    const character = parseCharacter(searchParams.get('character'));
+    const controlMode: 'tilt' | 'touch' = searchParams.get('controls') === 'touch' ? 'touch' : 'tilt';
+    const viewMode: '2d' | '3d' = searchParams.get('view') === '3d' ? '3d' : '2d';
 
+    const [runKey, setRunKey] = useState(0);
     const [showVictory, setShowVictory] = useState(false);
     const [completionTime, setCompletionTime] = useState(0);
 
@@ -31,21 +48,16 @@ export function MazePlay() {
 
     const handlePlayAgain = () => {
         setShowVictory(false);
-        // Force re-mount by navigating to same page
-        const params = new URLSearchParams({
-            size: size.toString(),
-            character,
-            controls: controlMode,
-            difficulty,
-            view: viewMode,
-        });
-        navigate(`/maze/play?${params.toString()}&t=${Date.now()}`, { replace: true });
+        setRunKey((k) => k + 1);
     };
 
+    const instanceKey = `${viewMode}-${size}-${difficulty}-${runKey}`;
+
     return (
-        <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--color-void)' }}>
+        <div className="min-h-dvh flex flex-col" style={{ backgroundColor: 'var(--color-void)' }}>
             {viewMode === '3d' ? (
                 <MazeScene3D
+                    key={instanceKey}
                     size={size}
                     character={character}
                     controlMode={controlMode}
@@ -55,6 +67,7 @@ export function MazePlay() {
                 />
             ) : (
                 <MazeRunner
+                    key={instanceKey}
                     size={size}
                     character={character}
                     controlMode={controlMode}
@@ -71,7 +84,7 @@ export function MazePlay() {
                     onClick={() => setShowVictory(false)}
                 >
                     <div
-                        className="bg-surface border border-elevated rounded-2xl p-6 sm:p-8 max-w-sm w-full text-center transform animate-bounce-in"
+                        className="bg-surface border border-elevated rounded-2xl p-6 sm:p-8 max-w-sm w-full text-center transition-transform duration-300"
                         onClick={e => e.stopPropagation()}
                     >
                         <div className="text-6xl mb-4">🎉</div>
@@ -99,18 +112,6 @@ export function MazePlay() {
                     </div>
                 </div>
             )}
-
-            {/* Animation keyframes */}
-            <style>{`
-                @keyframes bounce-in {
-                    0% { transform: scale(0.5); opacity: 0; }
-                    70% { transform: scale(1.05); }
-                    100% { transform: scale(1); opacity: 1; }
-                }
-                .animate-bounce-in {
-                    animation: bounce-in 0.4s ease-out;
-                }
-            `}</style>
         </div>
     );
 }

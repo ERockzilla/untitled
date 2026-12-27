@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { persistence } from '../lib/persistence';
 import type { LibraryState } from '../lib/persistence';
 import { randomAddress } from '../lib/babel-core';
-import { useTheme } from '../lib/ThemeContext';
+import { useTheme } from '../lib/useTheme';
 import { PixelCanvasPreview } from '../components/pixel/PixelCanvasRenderer';
 import { GeometricPreview } from '../components/geometric/GeometricRenderer';
 import { VoxelPreview } from '../components/voxel/VoxelRenderer';
@@ -75,17 +75,13 @@ const libraries: LibraryCard[] = [
 export function Dashboard() {
   const { theme, toggleTheme } = useTheme();
   const [states, setStates] = useState<Record<string, LibraryState>>({});
-  const [previewAddresses, setPreviewAddresses] = useState<Record<string, string>>({});
+  // Preview addresses for libraries without saved state, generated once per mount
+  const [previewAddresses, setPreviewAddresses] = useState<Record<string, string>>(() =>
+    Object.fromEntries(libraries.map(lib => [lib.id, randomAddress(64)]))
+  );
 
   useEffect(() => {
     persistence.getAll().then(setStates);
-
-    // Generate preview addresses for libraries without saved state
-    const addresses: Record<string, string> = {};
-    libraries.forEach(lib => {
-      addresses[lib.id] = randomAddress(64);
-    });
-    setPreviewAddresses(addresses);
   }, []);
 
   const getPreviewAddress = (libId: string) => {

@@ -7,25 +7,10 @@ const STORAGE_KEY = 'scratchpad_content';
 const STORAGE_TIMESTAMP_KEY = 'scratchpad_last_saved';
 
 export function Scratchpad() {
-    const [content, setContent] = useState<string>('');
-    const [lastSaved, setLastSaved] = useState<string | null>(null);
+    // Load saved content from localStorage on first render
+    const [content, setContent] = useState<string>(() => localStorage.getItem(STORAGE_KEY) ?? DEFAULT_TEXT);
+    const [lastSaved, setLastSaved] = useState<string | null>(() => localStorage.getItem(STORAGE_TIMESTAMP_KEY));
     const [showSaveIndicator, setShowSaveIndicator] = useState(false);
-
-    // Load content from localStorage on mount
-    useEffect(() => {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        const timestamp = localStorage.getItem(STORAGE_TIMESTAMP_KEY);
-
-        if (saved !== null) {
-            setContent(saved);
-        } else {
-            setContent(DEFAULT_TEXT);
-        }
-
-        if (timestamp) {
-            setLastSaved(timestamp);
-        }
-    }, []);
 
     // Save function
     const save = useCallback(() => {

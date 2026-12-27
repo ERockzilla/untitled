@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useTheme } from '../lib/ThemeContext';
+import { useTheme } from '../lib/useTheme';
 import type { PuzzleProgress, Difficulty } from '../lib/puzzleUtils';
 import { loadProgress, DIFFICULTY_CONFIGS } from '../lib/puzzleUtils';
 

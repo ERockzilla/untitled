@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef, useId } from 'react';
 import type {
     PuzzlePiece,
     PuzzleConfig,
@@ -8,7 +8,7 @@ import {
     shuffleJigsawPieces,
     isJigsawComplete,
 } from '../../lib/puzzleUtils';
-import { useTheme } from '../../lib/ThemeContext';
+import { useTheme } from '../../lib/useTheme';
 import { launchConfetti, showAchievement } from '../../lib/useEasterEggs';
 import { hapticFeedback } from '../../lib/useTouchControls';
 
@@ -95,7 +95,11 @@ function generatePuzzlePieceShape(
 
 export function JigsawPuzzle({ imageUrl, config, onComplete }: JigsawPuzzleProps) {
     const { theme } = useTheme();
-    const [pieces, setPieces] = useState<PuzzlePiece[]>([]);
+    // The parent remounts this component (via key) whenever the image, difficulty
+    // or reset counter changes, so the initial shuffle lives in lazy state.
+    const [pieces, setPieces] = useState<PuzzlePiece[]>(() =>
+        shuffleJigsawPieces(generateJigsawPieces(config))
+    );
     const [selectedPiece, setSelectedPiece] = useState<number | null>(null);
     const [draggedPiece, setDraggedPiece] = useState<number | null>(null);
     const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
@@ -131,32 +135,26 @@ export function JigsawPuzzle({ imageUrl, config, onComplete }: JigsawPuzzleProps
     const boardHeight = imageHeight * scale;
     const tabOverflow = Math.max(displayPieceWidth, displayPieceHeight) * 0.2;
 
-    const clipPathId = useMemo(() => `puzzle-${Date.now()}`, []);
+    // useId is stable per instance; strip characters that are awkward inside url(#...) references
+    const clipPathId = `puzzle-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
-    // Initialize pieces
+    // Preload image. Handlers are attached before src is set, so load/error
+    // always fire (asynchronously) even when the image is already cached.
     useEffect(() => {
-        const newPieces = shuffleJigsawPieces(generateJigsawPieces(config));
-        setPieces(newPieces);
-        setSelectedPiece(null);
-        setImageLoaded(false);
-    }, [config, imageUrl]);
-
-    // Preload image - handle cached images that won't fire onload
-    useEffect(() => {
+        let cancelled = false;
         const img = new Image();
-        img.onload = () => setImageLoaded(true);
+        img.onload = () => {
+            if (!cancelled) setImageLoaded(true);
+        };
         img.onerror = () => {
             console.error('Failed to load puzzle image:', imageUrl);
             // Still allow the puzzle to render even if image fails
-            setImageLoaded(true);
+            if (!cancelled) setImageLoaded(true);
         };
         img.src = imageUrl;
-
-        // If the image is already cached, onload may have fired synchronously
-        // or might not fire at all in some browsers, so check complete status
-        if (img.complete && img.naturalWidth > 0) {
-            setImageLoaded(true);
-        }
+        return () => {
+            cancelled = true;
+        };
     }, [imageUrl]);
 
     // Keyboard handler for rotation
@@ -770,17 +768,6 @@ export function JigsawPuzzle({ imageUrl, config, onComplete }: JigsawPuzzleProps
                     </div>
                 </>
             )}
-
-            <style>{`
-        @keyframes shake {
-          0%, 100% { transform: translateX(0); }
-          20% { transform: translateX(-8px); }
-          40% { transform: translateX(8px); }
-          60% { transform: translateX(-6px); }
-          80% { transform: translateX(6px); }
-        }
-        .animate-shake { animation: shake 0.4s ease-in-out; }
-      `}</style>
         </div>
     );
 }

@@ -1,0 +1,12 @@
+RocksSystems warrant canary
+===========================
+As of the last update of this file:
+
+  * We have received no secret legal demands for user data.
+  * We have not been compelled to add a backdoor or weaken any security control.
+  * No secrets, API keys or signing keys are known to be compromised.
+
+If this file is stale (older than 12 months) or missing, assume something changed.
+
+Last reviewed: 2026-12-26
+Contact: eric@medev.ai

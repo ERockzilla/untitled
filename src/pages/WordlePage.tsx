@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Wordle } from '../components/games/Wordle';
-import { useTheme } from '../lib/ThemeContext';
-import { useAuth } from '../lib/AuthContext';
+import { useTheme } from '../lib/useTheme';
+import { useAuth } from '../lib/useAuth';
 import { loadGameStats, recordGameResultWithSync, getWinPercentage } from '../lib/gamesUtils';
 import { useState, useCallback } from 'react';
 import { LoginModal } from '../components/auth/LoginModal';
@@ -47,8 +47,8 @@ export function WordlePage() {
         <div className="min-h-screen flex flex-col">
             {/* Header */}
             <header className="border-b border-elevated">
-                <div className="flex items-center justify-between px-4 sm:px-6 py-3">
-                    <div className="flex items-center gap-3">
+                <div className="flex items-center justify-between gap-2 px-3 sm:px-6 py-3">
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                         <Link
                             to="/games"
                             className="w-9 h-9 rounded-lg bg-elevated hover:bg-muted transition-colors flex items-center justify-center text-subtle hover:text-text"
@@ -59,7 +59,7 @@ export function WordlePage() {
                         </Link>
                         <div>
                             <h1 className="text-xl font-bold text-text flex items-center gap-2">
-                                <svg viewBox="0 0 24 24" fill="none" className="w-6 h-6">
+                                <svg viewBox="0 0 24 24" fill="none" className="w-6 h-6 hidden min-[400px]:block">
                                     <rect x="2" y="10" width="4" height="4" rx="0.5" fill="#6aaa64" />
                                     <rect x="7" y="10" width="4" height="4" rx="0.5" fill="#c9b458" />
                                     <rect x="12" y="10" width="4" height="4" rx="0.5" fill="#787c7e" />
@@ -70,7 +70,7 @@ export function WordlePage() {
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                         {/* Mode toggle */}
                         <div className="hidden sm:flex items-center gap-1 bg-elevated rounded-lg p-1">
                             <button
@@ -160,7 +160,7 @@ export function WordlePage() {
             </header>
 
             {/* Main content */}
-            <main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
+            <main className="flex-1 flex flex-col items-center justify-start sm:justify-center px-2 py-2 sm:p-6">
                 <Wordle
                     key={`${mode}-${key}`}
                     mode={mode}

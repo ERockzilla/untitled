@@ -1,6 +1,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Canvas } from '@react-three/fiber';
+import { Link } from 'react-router-dom';
 import { OrbitControls, Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import {
@@ -17,7 +18,7 @@ import {
     VOXEL_PALETTE
 } from '../../lib/voxelTetrisLogic';
 import { useAutoPause } from '../../lib/useAutoPause';
-import { useAuth } from '../../lib/AuthContext';
+import { useAuth } from '../../lib/useAuth';
 import { recordGameResultWithSync } from '../../lib/gamesUtils';
 import { GameIntro } from './GameIntro';
 
@@ -121,6 +122,31 @@ function StaticBlocks({ board }: { board: number[][][] }) {
     return <group>{blocks}</group>;
 }
 
+// --- Controls ---
+
+type VoxAction =
+    | 'left' | 'right' | 'back' | 'front'
+    | 'hardDrop' | 'softDrop'
+    | 'rotateX' | 'rotateY' | 'rotateZ';
+
+const KEY_ACTIONS: Record<string, VoxAction> = {
+    ArrowLeft: 'left',
+    ArrowRight: 'right',
+    ArrowUp: 'back',
+    ArrowDown: 'front',
+    ' ': 'hardDrop',
+    Shift: 'softDrop',
+    w: 'rotateX',
+    s: 'rotateX',
+    a: 'rotateY',
+    d: 'rotateY',
+    q: 'rotateZ',
+    e: 'rotateZ',
+};
+
+const TOUCH_BTN =
+    'flex items-center justify-center rounded-xl bg-white/10 active:bg-white/25 text-white font-bold select-none touch-manipulation';
+
 // --- Main Component ---
 
 export function VoxelTetris() {
@@ -138,10 +164,11 @@ export function VoxelTetris() {
     const [showIntro, setShowIntro] = useState(true);
 
     const stateRef = useRef(gameState); // Ref for accessing state in event listeners/intervals
-    const startTimeRef = useRef<number>(Date.now());
+    const startTimeRef = useRef<number>(0);
 
     // Sync ref
     useEffect(() => { stateRef.current = gameState; }, [gameState]);
+    useEffect(() => { startTimeRef.current = Date.now(); }, []);
 
     // Resume logic
     // Resume logic
@@ -189,7 +216,7 @@ export function VoxelTetris() {
             },
             nextPiece: next
         }));
-    }, []);
+    }, [user]);
 
     // Locking the piece
     const lockPiece = useCallback(() => {
@@ -289,34 +316,38 @@ export function VoxelTetris() {
         }
     }, [gameState.isPaused, gameState.gameOver, gameState.level, move, spawnPiece]);
 
-    // Controls
+    // Controls: one action handler shared by the keyboard and the on-screen touch buttons
+    const doAction = useCallback((action: VoxAction) => {
+        if (stateRef.current.isPaused || stateRef.current.gameOver) return;
+
+        switch (action) {
+            case 'left': move(-1, 0, 0); break;
+            case 'right': move(1, 0, 0); break;
+            case 'back': move(0, 0, -1); break;
+            case 'front': move(0, 0, 1); break;
+            case 'hardDrop':
+                while (move(0, -1, 0)) {
+                    // Drop until collision
+                }
+                break;
+            case 'softDrop': move(0, -1, 0); break;
+            case 'rotateX': rotate('x'); break;
+            case 'rotateY': rotate('y'); break;
+            case 'rotateZ': rotate('z'); break;
+        }
+    }, [move, rotate]);
+
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (stateRef.current.isPaused || stateRef.current.gameOver) return;
-
-            switch (e.key) {
-                case 'ArrowLeft': move(-1, 0, 0); break;
-                case 'ArrowRight': move(1, 0, 0); break;
-                case 'ArrowUp': move(0, 0, -1); break;
-                case 'ArrowDown': move(0, 0, 1); break;
-                case ' ': // Hard drop
-                    let dropped = 0;
-                    while (move(0, -1, 0)) { dropped++ }
-                    break;
-                case 'Shift': // Soft drop
-                    move(0, -1, 0);
-                    break;
-                case 'w': rotate('x'); break;
-                case 's': rotate('x'); break; // Inverse? simplified for now
-                case 'a': rotate('y'); break;
-                case 'd': rotate('y'); break;
-                case 'q': rotate('z'); break;
-                case 'e': rotate('z'); break;
-            }
+            const action = KEY_ACTIONS[e.key];
+            if (!action) return;
+            // Keep arrows and space from scrolling the page while playing
+            if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault();
+            doAction(action);
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [move, rotate]);
+    }, [doAction]);
 
     // Start Game
     const startGame = () => {
@@ -341,7 +372,8 @@ export function VoxelTetris() {
     // Camera should be up and back
 
     return (
-        <div className="w-full h-screen bg-void relative overflow-hidden">
+        <div className="w-full h-dvh bg-void flex flex-col overflow-hidden">
+          <div className="relative flex-1 min-h-0">
 
             {/* 3D Scene */}
             <Canvas shadows camera={{ position: [14, 20, 14], fov: 45 }}>
@@ -368,19 +400,42 @@ export function VoxelTetris() {
             </Canvas>
 
             {/* UI Overlay */}
-            <div className="absolute top-0 left-0 p-6 pointer-events-none">
-                <div className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-500 mb-2">
+            <div className="absolute top-0 left-0 p-3 sm:p-6 pointer-events-none">
+                <div className="text-2xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-500 mb-1 sm:mb-2">
                     VOXTRIS
                 </div>
-                <div className="space-y-2 text-text font-mono">
+                <div className="space-y-0.5 sm:space-y-2 text-sm sm:text-base text-text font-mono">
                     <div>SCORE: <span className="text-accent">{gameState.score}</span></div>
                     <div>LINES: <span className="text-secondary">{gameState.lines}</span></div>
                     <div>LEVEL: <span className="text-tertiary">{gameState.level}</span></div>
                 </div>
             </div>
 
-            {/* Controls Helper */}
-            <div className="absolute bottom-6 left-6 text-xs text-subtle pointer-events-none">
+            {/* Back + pause */}
+            <div className="absolute top-3 right-3 sm:top-6 sm:right-6 z-40 flex gap-2">
+                <Link
+                    to="/games"
+                    aria-label="Back to games"
+                    className="w-10 h-10 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"
+                >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                    </svg>
+                </Link>
+                <button
+                    type="button"
+                    aria-label="Pause"
+                    onClick={() => setGameState(p => (p.gameOver ? p : { ...p, isPaused: true }))}
+                    className="w-10 h-10 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"
+                >
+                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M7 5h3v14H7zM14 5h3v14h-3z" />
+                    </svg>
+                </button>
+            </div>
+
+            {/* Controls Helper (keyboard users) */}
+            <div className="absolute bottom-6 left-6 text-xs text-subtle pointer-events-none pointer-coarse:hidden">
                 <div>ARROWS: Move X/Z</div>
                 <div>SPACE: Hard Drop</div>
                 <div>W/S: Rotate X</div>
@@ -423,6 +478,27 @@ export function VoxelTetris() {
                     </div>
                 </div>
             )}
+          </div>
+
+            {/* Touch controls: shown on touch devices, hidden for mouse and keyboard */}
+            <div className="hidden pointer-coarse:flex shrink-0 items-center justify-between gap-3 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#0b0b1a] border-t border-white/10">
+                {/* Move pad (X/Z on the floor of the well) */}
+                <div className="grid grid-cols-3 grid-rows-3 gap-1 w-36 h-36">
+                    <button type="button" aria-label="Move back" onClick={() => doAction('back')} className={`${TOUCH_BTN} col-start-2 row-start-1 text-xl`}>▲</button>
+                    <button type="button" aria-label="Move left" onClick={() => doAction('left')} className={`${TOUCH_BTN} col-start-1 row-start-2 text-xl`}>◀</button>
+                    <button type="button" aria-label="Move right" onClick={() => doAction('right')} className={`${TOUCH_BTN} col-start-3 row-start-2 text-xl`}>▶</button>
+                    <button type="button" aria-label="Move forward" onClick={() => doAction('front')} className={`${TOUCH_BTN} col-start-2 row-start-3 text-xl`}>▼</button>
+                </div>
+
+                {/* Rotate + drop */}
+                <div className="grid grid-cols-3 gap-1 w-44">
+                    <button type="button" aria-label="Rotate on X axis" onClick={() => doAction('rotateX')} className={`${TOUCH_BTN} h-12 text-sm`}>↻ X</button>
+                    <button type="button" aria-label="Rotate on Y axis" onClick={() => doAction('rotateY')} className={`${TOUCH_BTN} h-12 text-sm`}>↻ Y</button>
+                    <button type="button" aria-label="Rotate on Z axis" onClick={() => doAction('rotateZ')} className={`${TOUCH_BTN} h-12 text-sm`}>↻ Z</button>
+                    <button type="button" aria-label="Soft drop" onClick={() => doAction('softDrop')} className={`${TOUCH_BTN} h-12 text-sm`}>↓</button>
+                    <button type="button" aria-label="Hard drop" onClick={() => doAction('hardDrop')} className={`${TOUCH_BTN} h-12 text-sm col-span-2 bg-cyan-500/30`}>DROP</button>
+                </div>
+            </div>
         </div>
     );
 }

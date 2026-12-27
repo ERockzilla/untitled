@@ -1,8 +1,19 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useTheme } from '../lib/ThemeContext';
+import { useTheme } from '../lib/useTheme';
 import type { Difficulty, CharacterType } from '../lib/mazeUtils';
 import { MAZE_CONFIGS, CHARACTERS, getBestTime, formatTime } from '../lib/mazeUtils';
+import {
+    supportsDeviceOrientation,
+    needsOrientationPermission,
+    requestDeviceOrientationPermission,
+} from '../lib/tiltCalibration';
+
+function detectMobileViewport(): boolean {
+    if (typeof window === 'undefined') return false;
+    const hasTouchScreen = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    return hasTouchScreen && window.innerWidth <= 1024;
+}
 
 export function MazeSelection() {
     const { theme, toggleTheme } = useTheme();
@@ -10,77 +21,44 @@ export function MazeSelection() {
     const [character, setCharacter] = useState<CharacterType>('ball');
 
     // Mobile detection
-    const [isMobile, setIsMobile] = useState(false);
+    const [isMobile, setIsMobile] = useState<boolean>(() => detectMobileViewport());
     useEffect(() => {
-        const checkMobile = () => {
-            const hasTouchScreen = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-            const isSmallScreen = window.innerWidth <= 1024;
-            setIsMobile(hasTouchScreen && isSmallScreen);
-        };
-        checkMobile();
+        const checkMobile = () => setIsMobile(detectMobileViewport());
         window.addEventListener('resize', checkMobile);
         return () => window.removeEventListener('resize', checkMobile);
     }, []);
 
-    // On mobile: force easy (10x10) and tilt-only, 2D-only
+    // On mobile: default to easy (10x10), tilt, 2D
     const [difficulty, setDifficulty] = useState<Difficulty>('easy');
     const [controlMode, setControlMode] = useState<'tilt' | 'touch'>('tilt');
     const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
 
     // Tilt permission state (for mobile)
-    const [tiltPermission, setTiltPermission] = useState<'checking' | 'prompt' | 'granted' | 'denied'>('checking');
-
-    // Check tilt permission status on mount
-    useEffect(() => {
-        if (!isMobile) {
-            setTiltPermission('granted'); // Desktop doesn't need permission
-            return;
-        }
-
-        // Check if DeviceOrientationEvent exists
-        if (typeof DeviceOrientationEvent === 'undefined') {
-            setTiltPermission('denied');
-            return;
-        }
-
-        // Check if permission API exists (iOS 13+)
-        if (typeof (DeviceOrientationEvent as any).requestPermission === 'function') {
-            setTiltPermission('prompt');
-        } else {
-            // Android/older iOS - permission not required
-            setTiltPermission('granted');
-        }
-    }, [isMobile]);
+    const [userTiltPermission, setUserTiltPermission] = useState<'granted' | 'denied' | null>(null);
+    const tiltPermission: 'prompt' | 'granted' | 'denied' = !isMobile
+        ? 'granted'
+        : userTiltPermission ??
+          (!supportsDeviceOrientation()
+              ? 'denied'
+              : needsOrientationPermission()
+                ? 'prompt'
+                : 'granted');
 
     // Request tilt permission
     const requestTiltPermission = useCallback(async () => {
-        if (typeof (DeviceOrientationEvent as any).requestPermission === 'function') {
-            try {
-                const result = await (DeviceOrientationEvent as any).requestPermission();
-                setTiltPermission(result === 'granted' ? 'granted' : 'denied');
-            } catch {
-                setTiltPermission('denied');
-            }
-        } else {
-            setTiltPermission('granted');
-        }
+        const result = await requestDeviceOrientationPermission();
+        setUserTiltPermission(result);
     }, []);
 
-    // Reset to mobile-compatible defaults when mobile detection changes
-    useEffect(() => {
-        if (isMobile) {
-            setDifficulty('easy');
-            setControlMode('tilt');
-            setViewMode('2d');
-        }
-    }, [isMobile]);
+    const effectiveDifficulty: Difficulty = isMobile ? 'easy' : difficulty;
+    const effectiveControlMode: 'tilt' | 'touch' = isMobile ? 'tilt' : controlMode;
+    const effectiveViewMode: '2d' | '3d' = isMobile ? '2d' : viewMode;
 
     const handleStart = () => {
-        const mazeSize = isMobile ? 10 : MAZE_CONFIGS[difficulty].size;
-        const effectiveDifficulty = isMobile ? 'easy' : difficulty;
+        const mazeSize = isMobile ? 10 : MAZE_CONFIGS[effectiveDifficulty].size;
 
         // On mobile with tilt controls, go through calibration first
-        if (isMobile && controlMode === 'tilt') {
+        if (isMobile && effectiveControlMode === 'tilt') {
             const params = new URLSearchParams({
                 size: mazeSize.toString(),
                 character,
@@ -91,9 +69,9 @@ export function MazeSelection() {
             const params = new URLSearchParams({
                 size: mazeSize.toString(),
                 character,
-                controls: controlMode,
+                controls: effectiveControlMode,
                 difficulty: effectiveDifficulty,
-                view: viewMode,
+                view: effectiveViewMode,
             });
             navigate(`/maze/play?${params.toString()}`);
         }
@@ -245,12 +223,6 @@ export function MazeSelection() {
                                 </div>
 
                                 {/* Permission request */}
-                                {tiltPermission === 'checking' && (
-                                    <div className="p-3 rounded-lg bg-elevated text-subtle text-center text-sm animate-pulse">
-                                        Checking motion sensor access...
-                                    </div>
-                                )}
-
                                 {tiltPermission === 'prompt' && (
                                     <button
                                         onClick={requestTiltPermission}

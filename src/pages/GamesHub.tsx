@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useTheme } from '../lib/ThemeContext';
-import { useAuth } from '../lib/AuthContext';
+import { useTheme } from '../lib/useTheme';
+import { useAuth } from '../lib/useAuth';
 import { loadGameStats, migrateLocalToCloud, needsMigration } from '../lib/gamesUtils';
 import { loadProgress } from '../lib/puzzleUtils';
 import { LoginModal } from '../components/auth/LoginModal';

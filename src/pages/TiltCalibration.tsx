@@ -1,42 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useTheme } from '../lib/ThemeContext';
-
-interface CalibrationData {
-    neutralBeta: number;
-    neutralGamma: number;
-    sensitivity: number;
-    deadzone: number;
-    timestamp: number;
-}
-
-const CALIBRATION_KEY = 'maze_tilt_calibration';
-
-// Save calibration to localStorage
-export function saveCalibration(data: CalibrationData): void {
-    try {
-        localStorage.setItem(CALIBRATION_KEY, JSON.stringify(data));
-    } catch {
-        // Ignore storage errors
-    }
-}
-
-// Load calibration from localStorage
-export function loadCalibration(): CalibrationData | null {
-    try {
-        const saved = localStorage.getItem(CALIBRATION_KEY);
-        if (saved) {
-            const data = JSON.parse(saved);
-            // Check if calibration is less than 24 hours old
-            if (Date.now() - data.timestamp < 24 * 60 * 60 * 1000) {
-                return data;
-            }
-        }
-        return null;
-    } catch {
-        return null;
-    }
-}
+import { useTheme } from '../lib/useTheme';
+import {
+    loadCalibration,
+    saveCalibration,
+    supportsDeviceOrientation,
+    requestDeviceOrientationPermission,
+    type CalibrationData,
+} from '../lib/tiltCalibration';
 
 export function TiltCalibration() {
     const { theme, toggleTheme } = useTheme();
@@ -48,17 +19,22 @@ export function TiltCalibration() {
     const character = searchParams.get('character') || 'ball';
     const difficulty = searchParams.get('difficulty') || 'easy';
 
-    // Permission and calibration state
-    const [permissionStatus, setPermissionStatus] = useState<'checking' | 'prompt' | 'granted' | 'denied'>('checking');
-    const [calibrationStep, setCalibrationStep] = useState<'permission' | 'ready' | 'calibrating' | 'sensitivity' | 'complete'>('permission');
+    // Permission and calibration state (derived lazily from DeviceOrientationEvent support)
+    const [permissionStatus, setPermissionStatus] = useState<'checking' | 'prompt' | 'granted' | 'denied'>(() =>
+        supportsDeviceOrientation() ? 'granted' : 'denied'
+    );
+    const [calibrationStep, setCalibrationStep] = useState<'permission' | 'ready' | 'calibrating' | 'sensitivity' | 'complete'>(() =>
+        supportsDeviceOrientation() ? 'ready' : 'permission'
+    );
 
-    // Motion data
+    // Motion data (hydrated lazily from any recent saved calibration)
+    const [savedCalibration] = useState<CalibrationData | null>(() => loadCalibration());
     const [currentBeta, setCurrentBeta] = useState(0);
     const [currentGamma, setCurrentGamma] = useState(0);
-    const [neutralBeta, setNeutralBeta] = useState(45); // Default: phone held at 45 degrees
-    const [neutralGamma, setNeutralGamma] = useState(0);
-    const [sensitivity, setSensitivity] = useState(1.0);
-    const [deadzone, setDeadzone] = useState(5); // Degrees of deadzone
+    const [neutralBeta, setNeutralBeta] = useState(() => savedCalibration?.neutralBeta ?? 45);
+    const [neutralGamma, setNeutralGamma] = useState(() => savedCalibration?.neutralGamma ?? 0);
+    const [sensitivity, setSensitivity] = useState(() => savedCalibration?.sensitivity ?? 1.0);
+    const [deadzone, setDeadzone] = useState(() => savedCalibration?.deadzone ?? 5);
 
     // Calibration sampling
     const samplesRef = useRef<{ beta: number; gamma: number }[]>([]);
@@ -68,58 +44,14 @@ export function TiltCalibration() {
     // Test ball position
     const [testBallPos, setTestBallPos] = useState({ x: 50, y: 50 });
 
-    // Check for existing calibration on mount
-    useEffect(() => {
-        const existing = loadCalibration();
-        if (existing) {
-            setNeutralBeta(existing.neutralBeta);
-            setNeutralGamma(existing.neutralGamma);
-            setSensitivity(existing.sensitivity);
-            setDeadzone(existing.deadzone);
-        }
-    }, []);
-
-    // Check motion permission - Permission should already be granted from MazeSelection
-    useEffect(() => {
-        const checkPermission = async () => {
-            // Check if DeviceOrientationEvent is available
-            if (typeof DeviceOrientationEvent === 'undefined') {
-                setPermissionStatus('denied');
-                return;
-            }
-
-            // Check if permission API exists (iOS 13+)
-            if (typeof (DeviceOrientationEvent as any).requestPermission === 'function') {
-                // Permission was already granted in MazeSelection, go straight to ready
-                setPermissionStatus('granted');
-                setCalibrationStep('ready');
-            } else {
-                // Android/older iOS - permission not required
-                setPermissionStatus('granted');
-                setCalibrationStep('ready');
-            }
-        };
-
-        checkPermission();
-    }, []);
-
     // Request permission
     const requestPermission = async () => {
-        if (typeof (DeviceOrientationEvent as any).requestPermission === 'function') {
-            try {
-                const result = await (DeviceOrientationEvent as any).requestPermission();
-                if (result === 'granted') {
-                    setPermissionStatus('granted');
-                    setCalibrationStep('ready');
-                } else {
-                    setPermissionStatus('denied');
-                }
-            } catch {
-                setPermissionStatus('denied');
-            }
-        } else {
+        const result = await requestDeviceOrientationPermission();
+        if (result === 'granted') {
             setPermissionStatus('granted');
             setCalibrationStep('ready');
+        } else {
+            setPermissionStatus('denied');
         }
     };
 

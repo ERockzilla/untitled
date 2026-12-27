@@ -1,0 +1,80 @@
+[
+  {
+    "source": "/.env",
+    "target": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/probe-log?p=/.env",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/.git/<*>",
+    "target": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/probe-log?p=/.git/<*>",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/wp-login.php",
+    "target": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/probe-log?p=/wp-login.php",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/wp-admin/<*>",
+    "target": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/probe-log?p=/wp-admin/<*>",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/phpmyadmin/<*>",
+    "target": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/probe-log?p=/phpmyadmin/<*>",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/admin-portal",
+    "target": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/probe-log?p=/admin-portal",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/backup/<*>",
+    "target": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/probe-log?p=/backup/<*>",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/.aws/<*>",
+    "target": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/probe-log?p=/.aws/<*>",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/config.php",
+    "target": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/probe-log?p=/config.php",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/xmlrpc.php",
+    "target": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/probe-log?p=/xmlrpc.php",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/server-status",
+    "target": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/probe-log?p=/server-status",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/actuator/<*>",
+    "target": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/probe-log?p=/actuator/<*>",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|wasm)$)([^.]+$)/>",
+    "target": "/index.html",
+    "status": "200",
+    "condition": null
+  }
+]

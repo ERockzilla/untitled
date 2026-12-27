@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { reportSecurityEvent } from '../../lib/security';
 import type { FormEvent } from 'react';
-import { useAuth } from '../../lib/AuthContext';
+import { useAuth } from '../../lib/useAuth';
 
 interface LoginModalProps {
     isOpen: boolean;
@@ -17,10 +18,22 @@ export function LoginModal({ isOpen, onClose }: LoginModalProps) {
     const [loading, setLoading] = useState(false);
     const [success, setSuccess] = useState('');
 
+    const openedAt = useRef(0);
+    useEffect(() => {
+        if (isOpen) openedAt.current = Date.now();
+    }, [isOpen]);
+
     if (!isOpen) return null;
 
     const handleSubmit = async (e: FormEvent) => {
         e.preventDefault();
+        // Bot tripwire: a hidden field humans never fill in, plus an impossibly fast submit.
+        const form = e.currentTarget as HTMLFormElement;
+        const trap = (form.elements.namedItem('website') as HTMLInputElement | null)?.value;
+        if (trap || Date.now() - openedAt.current < 1200) {
+            reportSecurityEvent('probe_form', '/login-modal');
+            return;
+        }
         setError('');
         setSuccess('');
         setLoading(true);
@@ -125,6 +138,8 @@ export function LoginModal({ isOpen, onClose }: LoginModalProps) {
 
                 {/* Form */}
                 <form onSubmit={handleSubmit} className="space-y-4">
+                    {/* bot-check field: hidden from humans and screen readers */}
+                    <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', left: '-9999px', opacity: 0, height: 0, width: 0 }} />
                     {isSignUp && (
                         <div>
                             <label className="block text-sm font-medium text-subtle mb-1">

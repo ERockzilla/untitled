@@ -7,8 +7,9 @@ import {
     getStartPosition,
     CHARACTERS,
 } from '../../lib/mazeUtils';
-import { useTheme } from '../../lib/ThemeContext';
+import { useTheme } from '../../lib/useTheme';
 import { MazeMinimap } from './MazeMinimap';
+import { requestDeviceOrientationPermission } from '../../lib/tiltCalibration';
 
 interface MazeRunner3DProps {
     size: number;
@@ -33,29 +34,19 @@ export function MazeRunner3D({ size, character, controlMode, loopFactor = 0.1, o
     const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
     const animationRef = useRef<number>(0);
 
-    const [maze, setMaze] = useState<MazeGrid | null>(null);
-    const [playerPos, setPlayerPos] = useState({ x: 0, z: 0 });
-    const [playerRotation, setPlayerRotation] = useState(0);
-    const [velocity, setVelocity] = useState({ forward: 0, turn: 0 });
-    const [isPlaying, setIsPlaying] = useState(false);
-    const [startTime, setStartTime] = useState<number | null>(null);
-    const [elapsedTime, setElapsedTime] = useState(0);
-    const [tiltPermission, setTiltPermission] = useState<'granted' | 'denied' | 'prompt'>('prompt');
-
     const cellSize = useMemo(() => 4, []); // Fixed cell size for 3D
 
-    // Initialize maze and Three.js scene
-    useEffect(() => {
-        const newMaze = generateMaze(size, size, loopFactor);
-        setMaze(newMaze);
-        const startPos = getStartPosition(newMaze, cellSize);
-        setPlayerPos({ x: startPos.x, z: startPos.y });
-        setPlayerRotation(0);
-        setVelocity({ forward: 0, turn: 0 });
-        setIsPlaying(true);
-        setStartTime(Date.now());
-        setElapsedTime(0);
-    }, [size, cellSize, loopFactor]);
+    const [maze, setMaze] = useState<MazeGrid>(() => generateMaze(size, size, loopFactor));
+    const [playerPos, setPlayerPos] = useState(() => {
+        const startPos = getStartPosition(maze, cellSize);
+        return { x: startPos.x, z: startPos.y };
+    });
+    const [playerRotation, setPlayerRotation] = useState(0);
+    const [velocity, setVelocity] = useState({ forward: 0, turn: 0 });
+    const [isPlaying, setIsPlaying] = useState(true);
+    const [startTime, setStartTime] = useState<number>(() => Date.now());
+    const [elapsedTime, setElapsedTime] = useState(0);
+    const [tiltPermission, setTiltPermission] = useState<'granted' | 'denied' | 'prompt'>('prompt');
 
     // Setup Three.js
     useEffect(() => {
@@ -222,17 +213,8 @@ export function MazeRunner3D({ size, character, controlMode, loopFactor = 0.1, o
 
     // Request tilt permission
     const requestTiltPermission = useCallback(async () => {
-        if (typeof DeviceOrientationEvent !== 'undefined' &&
-            typeof (DeviceOrientationEvent as any).requestPermission === 'function') {
-            try {
-                const permission = await (DeviceOrientationEvent as any).requestPermission();
-                setTiltPermission(permission);
-            } catch {
-                setTiltPermission('denied');
-            }
-        } else {
-            setTiltPermission('granted');
-        }
+        const permission = await requestDeviceOrientationPermission();
+        setTiltPermission(permission);
     }, []);
 
     // Tilt controls

@@ -1,12 +1,9 @@
 import { useState, useMemo } from 'react';
 import { LibraryLayout } from '../components/library/LibraryLayout';
 import { useLibraryState } from '../components/library/useLibraryState';
-import {
-  AnimatedLEDMatrix,
-  LED_COLORS,
-  addressToLEDMatrix,
-} from '../components/led/LEDMatrixRenderer';
-import type { LEDShape, AnimationMode } from '../components/led/LEDMatrixRenderer';
+import { AnimatedLEDMatrix } from '../components/led/LEDMatrixRenderer';
+import { LED_COLORS, addressToLEDMatrix } from '../components/led/LEDMatrixRenderer.utils';
+import type { LEDShape, AnimationMode } from '../components/led/LEDMatrixRenderer.utils';
 import { getLEDSpaceInfo } from '../lib/combinatorics';
 
 // Check if we're on the DRock VIP subdomain - defaults to text mode with birthday message!

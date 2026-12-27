@@ -112,6 +112,8 @@ export function NeighborhoodExplorer({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    const textures = texturesRef.current;
+    const meshes = meshesRef.current;
     
     // Scene
     const scene = new THREE.Scene();
@@ -213,9 +215,9 @@ export function NeighborhoodExplorer({
         container.removeChild(renderer.domElement);
       }
       // Clean up textures
-      texturesRef.current.forEach(texture => texture.dispose());
-      texturesRef.current.clear();
-      meshesRef.current.clear();
+      textures.forEach(texture => texture.dispose());
+      textures.clear();
+      meshes.clear();
     };
   }, [gridSize, accentColor]);
   

@@ -172,28 +172,53 @@ function checkSelection(
     return null;
 }
 
+function createWordSearchGame(cat: WordCategory, size: number, count: number) {
+    const newWords = getRandomWords(cat, count, 3, Math.min(size - 2, 8));
+    const { grid, positions } = generatePuzzle(newWords, size);
+    return { category: cat, words: newWords, grid, positions };
+}
+
 export function WordSearch({
     category: initialCategory,
     gridSize: propGridSize = 12,
     wordCount = 8,
     onComplete,
 }: WordSearchProps) {
-    const [category, setCategory] = useState<WordCategory>(
-        initialCategory || WORD_CATEGORIES[0]
+    const [containerWidth, setContainerWidth] = useState(() =>
+        typeof window === 'undefined' ? 400 : Math.min(480, window.innerWidth - 32)
     );
-    const [words, setWords] = useState<string[]>([]);
-    const [grid, setGrid] = useState<string[][]>([]);
-    const [positions, setPositions] = useState<WordPosition[]>([]);
-    const [foundWords, setFoundWords] = useState<Set<string>>(new Set());
-    const [selection, setSelection] = useState<Selection | null>(null);
-    const [isDragging, setIsDragging] = useState(false);
-    const [isComplete, setIsComplete] = useState(false);
-    const [containerWidth, setContainerWidth] = useState(400);
     const containerRef = useRef<HTMLDivElement>(null);
 
     // Responsive grid size - smaller on mobile
     const isMobile = containerWidth < 400;
     const gridSize = isMobile ? Math.min(propGridSize, 10) : propGridSize;
+    const resolvedInitialCategory = initialCategory || WORD_CATEGORIES[0];
+
+    const [game, setGame] = useState(() =>
+        createWordSearchGame(resolvedInitialCategory, gridSize, wordCount)
+    );
+    const [foundWords, setFoundWords] = useState<Set<string>>(() => new Set());
+    const [selection, setSelection] = useState<Selection | null>(null);
+    const [isDragging, setIsDragging] = useState(false);
+    const [prevParams, setPrevParams] = useState({
+        initialCategory,
+        gridSize,
+        wordCount,
+    });
+
+    if (
+        prevParams.initialCategory !== initialCategory ||
+        prevParams.gridSize !== gridSize ||
+        prevParams.wordCount !== wordCount
+    ) {
+        setPrevParams({ initialCategory, gridSize, wordCount });
+        setGame(createWordSearchGame(resolvedInitialCategory, gridSize, wordCount));
+        setFoundWords(new Set());
+        setSelection(null);
+    }
+
+    const { category, words, grid, positions } = game;
+    const isComplete = words.length > 0 && foundWords.size === words.length;
 
     // Calculate responsive cell size
     const cellSize = useMemo(() => {
@@ -223,30 +248,10 @@ export function WordSearch({
 
     // Generate new puzzle
     const newGame = useCallback((cat: WordCategory) => {
-        setCategory(cat);
-        const newWords = getRandomWords(cat, wordCount, 3, Math.min(gridSize - 2, 8));
-        setWords(newWords);
-
-        const { grid: newGrid, positions: newPositions } = generatePuzzle(newWords, gridSize);
-        setGrid(newGrid);
-        setPositions(newPositions);
+        setGame(createWordSearchGame(cat, gridSize, wordCount));
         setFoundWords(new Set());
         setSelection(null);
-        setIsComplete(false);
     }, [gridSize, wordCount]);
-
-    // Initialize
-    useEffect(() => {
-        newGame(initialCategory || WORD_CATEGORIES[0]);
-    }, [initialCategory, newGame]);
-
-    // Check for completion
-    useEffect(() => {
-        if (foundWords.size === words.length && words.length > 0) {
-            setIsComplete(true);
-            onComplete?.();
-        }
-    }, [foundWords, words.length, onComplete]);
 
     // Handle cell interactions
     const handleCellMouseDown = (row: number, col: number) => {
@@ -298,6 +303,7 @@ export function WordSearch({
                     // All words found!
                     launchConfetti({ particleCount: 150, spread: 100 });
                     showAchievement('Word Master!', `Found all ${words.length} words!`, '🏆');
+                    onComplete?.();
                 } else if (wordsFound === Math.ceil(words.length / 2)) {
                     showAchievement('Halfway!', 'Keep going!', '✨');
                 }
@@ -346,7 +352,7 @@ export function WordSearch({
     }, [positions, foundWords]);
 
     return (
-        <div className="flex flex-col lg:flex-row gap-6 items-start justify-center">
+        <div className="flex flex-col lg:flex-row gap-4 lg:gap-6 items-start justify-center w-full lg:w-auto max-w-full min-w-0">
             {/* Word list */}
             <div className="order-2 lg:order-1 w-full lg:w-48">
                 <div className="text-sm font-medium text-text mb-2 flex items-center gap-2">
@@ -379,7 +385,7 @@ export function WordSearch({
             </div>
 
             {/* Grid */}
-            <div className="order-1 lg:order-2 w-full overflow-x-auto flex justify-center py-2" ref={containerRef}>
+            <div className="order-1 lg:order-2 w-full min-w-0 flex justify-center py-2" ref={containerRef}>
                 <div
                     ref={gridRef}
                     className="grid gap-0.5 p-2 bg-elevated rounded-lg select-none touch-none shadow-lg border border-muted"
@@ -449,7 +455,7 @@ export function WordSearch({
                             key={cat.name}
                             onClick={() => newGame(cat)}
                             className={`
-                px-2 py-1.5 rounded-lg text-xs font-medium transition-all
+                px-1 py-1.5 min-h-9 rounded-lg text-xs font-medium transition-all truncate
                 ${category.name === cat.name
                                     ? 'text-white'
                                     : 'bg-elevated text-subtle hover:text-text'

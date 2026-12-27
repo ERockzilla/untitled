@@ -1,10 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-
-interface OnboardingHint {
-    icon: string;
-    title: string;
-    description: string;
-}
+import { useState, useCallback } from 'react';
+import type { OnboardingHint } from './OnboardingOverlay.utils';
 
 interface OnboardingOverlayProps {
     gameId: string;
@@ -17,18 +12,9 @@ interface OnboardingOverlayProps {
  * Stores "seen" state in localStorage so it only shows once per game.
  */
 export function OnboardingOverlay({ gameId, hints, onDismiss }: OnboardingOverlayProps) {
-    const [isVisible, setIsVisible] = useState(false);
-    const [currentHint, setCurrentHint] = useState(0);
-
     const storageKey = `onboarding_seen_${gameId}`;
-
-    useEffect(() => {
-        // Check if user has seen this onboarding
-        const hasSeen = localStorage.getItem(storageKey);
-        if (!hasSeen) {
-            setIsVisible(true);
-        }
-    }, [storageKey]);
+    const [isVisible, setIsVisible] = useState(() => !localStorage.getItem(storageKey));
+    const [currentHint, setCurrentHint] = useState(0);
 
     const dismiss = useCallback(() => {
         localStorage.setItem(storageKey, 'true');
@@ -49,7 +35,7 @@ export function OnboardingOverlay({ gameId, hints, onDismiss }: OnboardingOverla
     const hint = hints[currentHint];
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-overlay-fade">
             <div className="w-full max-w-sm bg-elevated rounded-2xl p-6 shadow-2xl border border-muted animate-scale-in">
                 {/* Progress dots */}
                 {hints.length > 1 && (
@@ -93,112 +79,6 @@ export function OnboardingOverlay({ gameId, hints, onDismiss }: OnboardingOverla
                     </button>
                 </div>
             </div>
-
-            <style>{`
-        @keyframes fade-in {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        @keyframes scale-in {
-          from { opacity: 0; transform: scale(0.95); }
-          to { opacity: 1; transform: scale(1); }
-        }
-        .animate-fade-in { animation: fade-in 0.2s ease-out; }
-        .animate-scale-in { animation: scale-in 0.3s ease-out; }
-      `}</style>
         </div>
     );
 }
-
-/**
- * Predefined onboarding hints for each game
- */
-export const GAME_HINTS = {
-    tetris: [
-        {
-            icon: '👆',
-            title: 'Tap to Rotate',
-            description: 'Tap anywhere on the screen to rotate the falling piece.',
-        },
-        {
-            icon: '👈👉',
-            title: 'Swipe to Move',
-            description: 'Swipe left or right to move the piece horizontally.',
-        },
-        {
-            icon: '👇',
-            title: 'Swipe Down to Drop',
-            description: 'Swipe down quickly to hard drop the piece instantly.',
-        },
-        {
-            icon: '👆',
-            title: 'Swipe Up to Hold',
-            description: 'Swipe up to save the current piece for later.',
-        },
-    ],
-    sudoku: [
-        {
-            icon: '👆',
-            title: 'Tap to Select',
-            description: 'Tap any empty cell to select it, then tap a number to fill it in.',
-        },
-        {
-            icon: '📝',
-            title: 'Notes Mode',
-            description: 'Toggle Notes mode to add pencil marks for possible numbers.',
-        },
-    ],
-    wordsearch: [
-        {
-            icon: '👆',
-            title: 'Drag to Find Words',
-            description: 'Touch and drag your finger across letters to highlight words.',
-        },
-        {
-            icon: '📋',
-            title: 'Find All Words',
-            description: 'Find all the hidden words to complete the puzzle!',
-        },
-    ],
-    wordle: [
-        {
-            icon: '⌨️',
-            title: 'Type Your Guess',
-            description: 'Use the keyboard to type a 5-letter word guess.',
-        },
-        {
-            icon: '🟩',
-            title: 'Green = Correct',
-            description: 'Green means the letter is in the correct position.',
-        },
-        {
-            icon: '🟨',
-            title: 'Yellow = Wrong Spot',
-            description: 'Yellow means the letter is in the word but wrong position.',
-        },
-    ],
-    puzzle: [
-        {
-            icon: '👆',
-            title: 'Drag Pieces',
-            description: 'Touch and drag puzzle pieces to the board.',
-        },
-        {
-            icon: '🔄',
-            title: 'Two-Finger Rotate',
-            description: 'Use two fingers to rotate the selected piece.',
-        },
-    ],
-    maze: [
-        {
-            icon: '📱',
-            title: 'Tilt to Move',
-            description: 'Calibrate and tilt your device to guide the ball.',
-        },
-        {
-            icon: '🎮',
-            title: 'Or Use D-Pad',
-            description: 'Use the on-screen controls for precise movement.',
-        },
-    ],
-} as const;

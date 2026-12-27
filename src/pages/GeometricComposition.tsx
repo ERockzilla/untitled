@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react';
 import { LibraryLayout } from '../components/library/LibraryLayout';
 import { useLibraryState } from '../components/library/useLibraryState';
-import { GeometricRenderer, addressToComposition } from '../components/geometric/GeometricRenderer';
+import { GeometricRenderer } from '../components/geometric/GeometricRenderer';
+import { addressToComposition } from '../components/geometric/GeometricRenderer.utils';
 import { NeighborhoodExplorer } from '../components/explorer/NeighborhoodExplorer';
 import { GEO_PALETTE_64 } from '../lib/palettes';
 import { getGeometricSpaceInfo } from '../lib/combinatorics';

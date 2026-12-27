@@ -1,7 +1,8 @@
 import { useState, useCallback, useMemo } from 'react';
 import { LibraryLayout } from '../components/library/LibraryLayout';
 import { useLibraryState } from '../components/library/useLibraryState';
-import { PixelCanvasRenderer, addressToPixels, pixelsToAddress } from '../components/pixel/PixelCanvasRenderer';
+import { PixelCanvasRenderer } from '../components/pixel/PixelCanvasRenderer';
+import { addressToPixels, pixelsToAddress } from '../components/pixel/PixelCanvasRenderer.utils';
 import { NeighborhoodExplorer } from '../components/explorer/NeighborhoodExplorer';
 import { PIXEL_PALETTE_16 } from '../lib/palettes';
 import { getPixelSpaceInfo } from '../lib/combinatorics';

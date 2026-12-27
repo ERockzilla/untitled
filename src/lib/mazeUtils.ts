@@ -347,7 +347,23 @@ export function saveScore(difficulty: Difficulty, time: number): void {
 export function loadScores(): MazeScore[] {
     try {
         const saved = localStorage.getItem(SCORES_KEY);
-        return saved ? JSON.parse(saved) : [];
+        if (!saved) return [];
+        const parsed: unknown = JSON.parse(saved);
+        if (!Array.isArray(parsed)) return [];
+        const validDifficulties = new Set<string>(Object.keys(MAZE_CONFIGS));
+        return parsed.filter((item): item is MazeScore => {
+            if (!item || typeof item !== 'object') return false;
+            const rec = item as Record<string, unknown>;
+            return (
+                typeof rec.difficulty === 'string' &&
+                validDifficulties.has(rec.difficulty) &&
+                typeof rec.time === 'number' &&
+                Number.isFinite(rec.time) &&
+                rec.time >= 0 &&
+                rec.time <= 86_400_000 &&
+                typeof rec.date === 'string'
+            );
+        });
     } catch {
         return [];
     }

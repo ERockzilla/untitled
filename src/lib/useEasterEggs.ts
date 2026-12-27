@@ -159,37 +159,6 @@ export function screenShake(intensity: 'light' | 'medium' | 'heavy' = 'medium') 
 
     root.style.animation = `shake-${intensity} ${duration}ms ease-in-out`;
 
-    // Add keyframes if not present
-    if (!document.getElementById('shake-styles')) {
-        const style = document.createElement('style');
-        style.id = 'shake-styles';
-        style.textContent = `
-      @keyframes shake-light {
-        0%, 100% { transform: translateX(0); }
-        10%, 30%, 50%, 70%, 90% { transform: translateX(-2px); }
-        20%, 40%, 60%, 80% { transform: translateX(2px); }
-      }
-      @keyframes shake-medium {
-        0%, 100% { transform: translateX(0); }
-        10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
-        20%, 40%, 60%, 80% { transform: translateX(5px); }
-      }
-      @keyframes shake-heavy {
-        0%, 100% { transform: translate(0, 0); }
-        10% { transform: translate(-10px, -5px); }
-        20% { transform: translate(10px, 5px); }
-        30% { transform: translate(-10px, 5px); }
-        40% { transform: translate(10px, -5px); }
-        50% { transform: translate(-5px, 10px); }
-        60% { transform: translate(5px, -10px); }
-        70% { transform: translate(-5px, -5px); }
-        80% { transform: translate(5px, 5px); }
-        90% { transform: translate(-3px, -3px); }
-      }
-    `;
-        document.head.appendChild(style);
-    }
-
     setTimeout(() => {
         root.style.animation = '';
     }, duration);
@@ -216,8 +185,8 @@ export function showAchievement(title: string, description: string, emoji: strin
     }
 
     const toast = document.createElement('div');
-    toast.innerHTML = `
-    <div style="
+    const card = document.createElement('div');
+    card.style.cssText = `
       background: linear-gradient(135deg, rgba(139, 92, 246, 0.95), rgba(6, 182, 212, 0.95));
       backdrop-filter: blur(10px);
       padding: 16px 20px;
@@ -231,31 +200,29 @@ export function showAchievement(title: string, description: string, emoji: strin
       transform: translateX(120%);
       animation: slideIn 0.5s ease-out forwards;
       max-width: 300px;
-    ">
-      <span style="font-size: 28px;">${emoji}</span>
-      <div>
-        <div style="font-weight: bold; font-size: 14px;">${title}</div>
-        <div style="font-size: 12px; opacity: 0.9;">${description}</div>
-      </div>
-    </div>
-  `;
-
-    // Add animation style if not present
-    if (!document.getElementById('achievement-styles')) {
-        const style = document.createElement('style');
-        style.id = 'achievement-styles';
-        style.textContent = `
-      @keyframes slideIn {
-        from { transform: translateX(120%); }
-        to { transform: translateX(0); }
-      }
-      @keyframes slideOut {
-        from { transform: translateX(0); opacity: 1; }
-        to { transform: translateX(120%); opacity: 0; }
-      }
     `;
-        document.head.appendChild(style);
-    }
+
+    const emojiSpan = document.createElement('span');
+    emojiSpan.style.fontSize = '28px';
+    emojiSpan.textContent = emoji;
+
+    const textWrapper = document.createElement('div');
+
+    const titleEl = document.createElement('div');
+    titleEl.style.fontWeight = 'bold';
+    titleEl.style.fontSize = '14px';
+    titleEl.textContent = title;
+
+    const descEl = document.createElement('div');
+    descEl.style.fontSize = '12px';
+    descEl.style.opacity = '0.9';
+    descEl.textContent = description;
+
+    textWrapper.appendChild(titleEl);
+    textWrapper.appendChild(descEl);
+    card.appendChild(emojiSpan);
+    card.appendChild(textWrapper);
+    toast.appendChild(card);
 
     container.appendChild(toast);
 
@@ -276,15 +243,7 @@ export function showAchievement(title: string, description: string, emoji: strin
 
 // Streak fire effect for UI elements
 export function useStreakEffect(streak: number) {
-    const [flames, setFlames] = useState(false);
-
-    useEffect(() => {
-        if (streak >= 3) {
-            setFlames(true);
-        } else {
-            setFlames(false);
-        }
-    }, [streak]);
+    const flames = streak >= 3;
 
     const flameStyle = flames ? {
         animation: 'flame-glow 0.5s ease-in-out infinite alternate',

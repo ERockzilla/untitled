@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { JigsawPuzzle } from '../components/puzzle/JigsawPuzzle';
 import { SlidingPuzzle } from '../components/puzzle/SlidingPuzzle';
-import { useTheme } from '../lib/ThemeContext';
+import { useTheme } from '../lib/useTheme';
 import type {
     PuzzleProgress,
     Difficulty,
@@ -121,7 +121,7 @@ export function PuzzleGame() {
             <header className="border-b border-elevated">
                 {/* Top row - title and controls */}
                 <div className="flex items-center justify-between px-4 sm:px-6 py-2 gap-2">
-                    <div className="flex items-center gap-2 sm:gap-3">
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                         <Link
                             to="/"
                             className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-elevated hover:bg-muted transition-colors flex items-center justify-center text-subtle hover:text-text flex-shrink-0"
@@ -136,13 +136,13 @@ export function PuzzleGame() {
                     </div>
 
                     {/* Stats inline on mobile, separate row on desktop */}
-                    <div className="flex items-center gap-4 sm:gap-6">
+                    <div className="flex items-center gap-2 sm:gap-6 shrink-0">
                         <div className="flex items-center gap-3 sm:gap-5 text-center">
-                            <div>
+                            <div className="hidden sm:block">
                                 <span className="text-sm sm:text-base font-bold text-accent">1</span>
                                 <span className="text-xs text-subtle ml-1">Game</span>
                             </div>
-                            <div>
+                            <div className="hidden sm:block">
                                 <span className="text-sm sm:text-base font-bold text-secondary">∞</span>
                                 <span className="text-xs text-subtle ml-1">Fun</span>
                             </div>
@@ -417,18 +417,6 @@ export function PuzzleGame() {
                     </div>
                 </div>
             )}
-
-            {/* Animation keyframes */}
-            <style>{`
-        @keyframes bounce-in {
-          0% { transform: scale(0.5); opacity: 0; }
-          70% { transform: scale(1.05); }
-          100% { transform: scale(1); opacity: 1; }
-        }
-        .animate-bounce-in {
-          animation: bounce-in 0.4s ease-out;
-        }
-      `}</style>
         </div>
     );
 }

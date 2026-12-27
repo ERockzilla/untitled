@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react';
 import { LibraryLayout } from '../components/library/LibraryLayout';
 import { useLibraryState } from '../components/library/useLibraryState';
-import { CurveRenderer, addressToCurves } from '../components/curves/CurveRenderer';
+import { CurveRenderer } from '../components/curves/CurveRenderer';
+import { addressToCurves } from '../components/curves/CurveRenderer.utils';
 import { CURVE_PALETTE_32 } from '../lib/palettes';
 import { getCurveSpaceInfo } from '../lib/combinatorics';
 

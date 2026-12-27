@@ -1,0 +1,171 @@
+import { seededRandom } from '../../lib/random';
+
+export type LEDShape = 'circle' | 'square' | 'rounded';
+export type AnimationMode = 'static' | 'scroll-left' | 'scroll-right' | 'rain' | 'pulse' | 'random';
+
+// Simple 5x7 pixel font for text rendering
+const PIXEL_FONT: Record<string, number[]> = {
+  'A': [0x7C, 0x12, 0x11, 0x12, 0x7C],
+  'B': [0x7F, 0x49, 0x49, 0x49, 0x36],
+  'C': [0x3E, 0x41, 0x41, 0x41, 0x22],
+  'D': [0x7F, 0x41, 0x41, 0x22, 0x1C],
+  'E': [0x7F, 0x49, 0x49, 0x49, 0x41],
+  'F': [0x7F, 0x09, 0x09, 0x09, 0x01],
+  'G': [0x3E, 0x41, 0x49, 0x49, 0x7A],
+  'H': [0x7F, 0x08, 0x08, 0x08, 0x7F],
+  'I': [0x00, 0x41, 0x7F, 0x41, 0x00],
+  'J': [0x20, 0x40, 0x41, 0x3F, 0x01],
+  'K': [0x7F, 0x08, 0x14, 0x22, 0x41],
+  'L': [0x7F, 0x40, 0x40, 0x40, 0x40],
+  'M': [0x7F, 0x02, 0x0C, 0x02, 0x7F],
+  'N': [0x7F, 0x04, 0x08, 0x10, 0x7F],
+  'O': [0x3E, 0x41, 0x41, 0x41, 0x3E],
+  'P': [0x7F, 0x09, 0x09, 0x09, 0x06],
+  'Q': [0x3E, 0x41, 0x51, 0x21, 0x5E],
+  'R': [0x7F, 0x09, 0x19, 0x29, 0x46],
+  'S': [0x46, 0x49, 0x49, 0x49, 0x31],
+  'T': [0x01, 0x01, 0x7F, 0x01, 0x01],
+  'U': [0x3F, 0x40, 0x40, 0x40, 0x3F],
+  'V': [0x1F, 0x20, 0x40, 0x20, 0x1F],
+  'W': [0x3F, 0x40, 0x38, 0x40, 0x3F],
+  'X': [0x63, 0x14, 0x08, 0x14, 0x63],
+  'Y': [0x07, 0x08, 0x70, 0x08, 0x07],
+  'Z': [0x61, 0x51, 0x49, 0x45, 0x43],
+  '0': [0x3E, 0x51, 0x49, 0x45, 0x3E],
+  '1': [0x00, 0x42, 0x7F, 0x40, 0x00],
+  '2': [0x42, 0x61, 0x51, 0x49, 0x46],
+  '3': [0x21, 0x41, 0x45, 0x4B, 0x31],
+  '4': [0x18, 0x14, 0x12, 0x7F, 0x10],
+  '5': [0x27, 0x45, 0x45, 0x45, 0x39],
+  '6': [0x3C, 0x4A, 0x49, 0x49, 0x30],
+  '7': [0x01, 0x71, 0x09, 0x05, 0x03],
+  '8': [0x36, 0x49, 0x49, 0x49, 0x36],
+  '9': [0x06, 0x49, 0x49, 0x29, 0x1E],
+  ' ': [0x00, 0x00, 0x00, 0x00, 0x00],
+  '!': [0x00, 0x00, 0x5F, 0x00, 0x00],
+  '.': [0x00, 0x60, 0x60, 0x00, 0x00],
+  ',': [0x00, 0x80, 0x60, 0x00, 0x00],
+  '?': [0x02, 0x01, 0x51, 0x09, 0x06],
+  '-': [0x08, 0x08, 0x08, 0x08, 0x08],
+  '+': [0x08, 0x08, 0x3E, 0x08, 0x08],
+  ':': [0x00, 0x36, 0x36, 0x00, 0x00],
+  '<': [0x08, 0x14, 0x22, 0x41, 0x00],
+  '>': [0x00, 0x41, 0x22, 0x14, 0x08],
+  '♥': [0x0E, 0x1F, 0x3E, 0x1F, 0x0E],
+};
+
+// LED color palette
+export const LED_COLORS = [
+  '#ff0000', // red
+  '#00ff00', // green
+  '#0000ff', // blue
+  '#ffff00', // yellow
+  '#ff00ff', // magenta
+  '#00ffff', // cyan
+  '#ff8800', // orange
+  '#ff0088', // pink
+  '#88ff00', // lime
+  '#00ff88', // spring
+  '#0088ff', // sky
+  '#8800ff', // violet
+  '#ffffff', // white
+  '#ff4444', // light red
+  '#44ff44', // light green
+  '#4444ff', // light blue
+];
+
+export interface LEDState {
+  on: boolean;
+  color: string;
+  brightness: number;
+}
+
+export interface LEDMatrix {
+  width: number;
+  height: number;
+  leds: LEDState[][];
+}
+
+/**
+ * Generate LED matrix from address
+ */
+export function addressToLEDMatrix(
+  address: string,
+  width: number,
+  height: number,
+  colors: string[] = LED_COLORS
+): LEDMatrix {
+  const prng = seededRandom(address);
+  const leds: LEDState[][] = [];
+
+  for (let y = 0; y < height; y++) {
+    const row: LEDState[] = [];
+    for (let x = 0; x < width; x++) {
+      const on = prng() > 0.4; // 60% chance of being on
+      row.push({
+        on,
+        color: colors[Math.floor(prng() * colors.length)],
+        brightness: 0.5 + prng() * 0.5,
+      });
+    }
+    leds.push(row);
+  }
+
+  return { width, height, leds };
+}
+
+/**
+ * Render text to LED matrix
+ */
+export function textToLEDMatrix(
+  text: string,
+  height: number = 8,
+  color: string = '#00ff00',
+  bgColor: string | null = null
+): LEDMatrix {
+  const chars = text.toUpperCase().split('');
+
+  const leds: LEDState[][] = [];
+  for (let y = 0; y < height; y++) {
+    leds.push([]);
+  }
+
+  let xOffset = 0;
+  chars.forEach(char => {
+    const charData = PIXEL_FONT[char] || PIXEL_FONT[' '];
+
+    charData.forEach((col) => {
+      for (let y = 0; y < Math.min(7, height); y++) {
+        const on = (col & (1 << y)) !== 0;
+        leds[y].push({
+          on,
+          color: on ? color : (bgColor || '#111'),
+          brightness: on ? 1 : 0.1,
+        });
+      }
+      // Fill remaining rows if height > 7
+      for (let y = 7; y < height; y++) {
+        leds[y].push({
+          on: false,
+          color: bgColor || '#111',
+          brightness: 0.1,
+        });
+      }
+    });
+
+    // Add spacing between characters
+    if (xOffset < chars.length - 1) {
+      for (let y = 0; y < height; y++) {
+        leds[y].push({
+          on: false,
+          color: bgColor || '#111',
+          brightness: 0.1,
+        });
+      }
+    }
+
+    xOffset++;
+  });
+
+  return { width: leds[0]?.length || 1, height, leds };
+}

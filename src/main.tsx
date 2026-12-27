@@ -1,8 +1,20 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+// Self-hosted fonts (replaces Google Fonts so the CSP can stay font-src 'self')
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource/jetbrains-mono/600.css';
+import '@fontsource/jetbrains-mono/700.css';
+import '@fontsource/syne/400.css';
+import '@fontsource/syne/500.css';
+import '@fontsource/syne/600.css';
+import '@fontsource/syne/700.css';
+import '@fontsource/press-start-2p/400.css'; // retro mode easter egg
 import './index.css';
 import App from './App.tsx';
+import { installSecurityNuggets } from './lib/securityNuggets';
+installSecurityNuggets();
 
 // 🎂 The DRock Console Easter Egg System 🎂
 const showConsoleMessage = () => {
@@ -278,32 +290,6 @@ Happy Birthday to the best sister! 🎂
   };
 };
 
-// Add keyframe animations to document
-const addEasterEggStyles = () => {
-  const style = document.createElement('style');
-  style.textContent = `
-    @keyframes confetti-fall {
-      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
-      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
-    }
-    
-    @keyframes barrel-roll {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
-    }
-    
-    .party-mode {
-      animation: party-pulse 0.3s infinite alternate;
-    }
-    
-    @keyframes party-pulse {
-      0% { filter: brightness(1); }
-      100% { filter: brightness(1.1) hue-rotate(10deg); }
-    }
-  `;
-  document.head.appendChild(style);
-};
-
 // Keyboard Easter egg detector
 const setupKeyboardEasterEggs = () => {
   let buffer = '';
@@ -339,7 +325,6 @@ const setupKeyboardEasterEggs = () => {
 };
 
 // Initialize everything
-addEasterEggStyles();
 showConsoleMessage();
 defineConsoleCommands();
 setupKeyboardEasterEggs();

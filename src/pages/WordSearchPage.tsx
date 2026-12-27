@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { WordSearch } from '../components/games/WordSearch';
-import { useTheme } from '../lib/ThemeContext';
+import { useTheme } from '../lib/useTheme';
 import { loadGameStats, recordGameResult } from '../lib/gamesUtils';
 import { useState, useCallback } from 'react';
 

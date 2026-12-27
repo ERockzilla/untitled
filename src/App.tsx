@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { MathNatureBackground } from './components/background/MathNatureBackground';
 import { useEasterEggs } from './lib/useEasterEggs';
 
@@ -22,6 +22,8 @@ const MazeSelection = lazy(() => import('./pages/MazeSelection').then(m => ({ de
 const MazePlay = lazy(() => import('./pages/MazePlay').then(m => ({ default: m.MazePlay })));
 const VoxelTetrisPage = lazy(() => import('./pages/VoxelTetrisPage').then(m => ({ default: m.VoxelTetrisPage })));
 const TiltCalibration = lazy(() => import('./pages/TiltCalibration').then(m => ({ default: m.TiltCalibration })));
+const Sec = lazy(() => import('./pages/Sec').then(m => ({ default: m.Sec })));
+const CatchAll = lazy(() => import('./pages/CatchAll').then(m => ({ default: m.CatchAll })));
 const Scratchpad = lazy(() => import('./pages/Scratchpad').then(m => ({ default: m.Scratchpad })));
 
 // Loading fallback component
@@ -45,12 +47,20 @@ let hasRedirected = false;
 // Component to handle the conditional redirect
 function HomeRoute() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const shouldRedirect = isDRockDomain && !hasRedirected && location.key === 'default';
 
   // Only redirect on initial visit to d.rocksystems.cloud
   // After that, allow normal navigation to Dashboard
-  if (isDRockDomain && !hasRedirected && location.key === 'default') {
-    hasRedirected = true;
-    return <Navigate to="/led" replace />;
+  useEffect(() => {
+    if (shouldRedirect) {
+      hasRedirected = true;
+      navigate('/led', { replace: true });
+    }
+  }, [shouldRedirect, navigate]);
+
+  if (shouldRedirect) {
+    return null;
   }
 
   return <Dashboard />;
@@ -96,6 +106,9 @@ function App() {
 
           {/* Hidden routes - unlisted, discoverable via headers */}
           <Route path="/s" element={<Scratchpad />} />
+          <Route path="/sec" element={<Sec />} />
+          {/* 404 + decoy pages for scanner-style paths */}
+          <Route path="*" element={<CatchAll />} />
         </Routes>
       </Suspense>
     </>

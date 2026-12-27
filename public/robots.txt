@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+# Nothing interesting lives in the paths below. Honest. (Requests to them are logged.)
+Disallow: /admin
+Disallow: /admin-portal
+Disallow: /backup
+Disallow: /.git/
+Disallow: /.env
+Disallow: /wp-admin/
+Disallow: /phpmyadmin/
+Disallow: /internal/
+Disallow: /private-keys/
+
+# clue-2 (base64): bm90aGluZw==
+# Security contact: /.well-known/security.txt

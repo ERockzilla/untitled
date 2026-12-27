@@ -10,7 +10,7 @@ import {
     slideTile,
     isSlidingComplete,
 } from '../../lib/puzzleUtils';
-import { useTheme } from '../../lib/ThemeContext';
+import { useTheme } from '../../lib/useTheme';
 import { launchConfetti, showAchievement } from '../../lib/useEasterEggs';
 import { hapticFeedback } from '../../lib/useTouchControls';
 
@@ -22,14 +22,18 @@ interface SlidingPuzzleProps {
 
 export function SlidingPuzzle({ imageUrl, config, onComplete }: SlidingPuzzleProps) {
     const { theme } = useTheme();
-    const [tiles, setTiles] = useState<SlidingTile[]>([]);
+    const { cols, rows, pieceWidth, pieceHeight, imageWidth, imageHeight } = config;
+
+    // The parent remounts this component (via key) whenever the image, difficulty
+    // or reset counter changes, so the initial shuffle lives in lazy state.
+    const [tiles, setTiles] = useState<SlidingTile[]>(() =>
+        shuffleSlidingTiles(generateSlidingTiles(cols, rows), cols)
+    );
     const [moveCount, setMoveCount] = useState(0);
     const [imageLoaded, setImageLoaded] = useState(false);
-    const [isShuffling, setIsShuffling] = useState(true);
+    const [isShuffling, setIsShuffling] = useState(false);
     const [containerWidth, setContainerWidth] = useState(500);
     const containerRef = useRef<HTMLDivElement>(null);
-
-    const { cols, rows, pieceWidth, pieceHeight, imageWidth, imageHeight } = config;
 
     // Responsive sizing
     useEffect(() => {
@@ -52,32 +56,23 @@ export function SlidingPuzzle({ imageUrl, config, onComplete }: SlidingPuzzlePro
     const boardWidth = imageWidth * scale;
     const boardHeight = imageHeight * scale;
 
-    // Initialize and shuffle tiles
+    // Preload image. Handlers are attached before src is set, so load/error
+    // always fire (asynchronously) even when the image is already cached.
     useEffect(() => {
-        const initialTiles = generateSlidingTiles(cols, rows);
-        const shuffled = shuffleSlidingTiles(initialTiles, cols);
-        setTiles(shuffled);
-        setMoveCount(0);
-        setIsShuffling(false);
-        setImageLoaded(false);
-    }, [cols, rows, imageUrl]);
-
-    // Preload image - handle cached images that won't fire onload
-    useEffect(() => {
+        let cancelled = false;
         const img = new Image();
-        img.onload = () => setImageLoaded(true);
+        img.onload = () => {
+            if (!cancelled) setImageLoaded(true);
+        };
         img.onerror = () => {
             console.error('Failed to load puzzle image:', imageUrl);
             // Still allow the puzzle to render even if image fails
-            setImageLoaded(true);
+            if (!cancelled) setImageLoaded(true);
         };
         img.src = imageUrl;
-
-        // If the image is already cached, onload may have fired synchronously
-        // or might not fire at all in some browsers, so check complete status
-        if (img.complete && img.naturalWidth > 0) {
-            setImageLoaded(true);
-        }
+        return () => {
+            cancelled = true;
+        };
     }, [imageUrl]);
 
     // Check completion

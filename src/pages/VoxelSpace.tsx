@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { LibraryLayout } from '../components/library/LibraryLayout';
 import { useLibraryState } from '../components/library/useLibraryState';
-import { VoxelRenderer, addressToVoxels } from '../components/voxel/VoxelRenderer';
+import { VoxelRenderer } from '../components/voxel/VoxelRenderer';
+import { addressToVoxels } from '../components/voxel/VoxelRenderer.utils';
 import { getVoxelSpaceInfo } from '../lib/combinatorics';
 
 const VOXEL_COLORS = [
@@ -28,7 +29,7 @@ export function VoxelSpace() {
 
   const size = 6;
   const colorCount = VOXEL_COLORS.length - 1; // exclude empty
-  const spaceInfo = useMemo(() => getVoxelSpaceInfo(size, colorCount), []);
+  const spaceInfo = useMemo(() => getVoxelSpaceInfo(size, colorCount), [colorCount]);
 
   // Calculate voxel statistics
   const stats = useMemo(() => {

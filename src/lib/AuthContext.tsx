@@ -1,28 +1,15 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import type { User, Session, AuthError } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './supabase';
 import type { Profile } from './database.types';
-
-interface AuthContextType {
-    user: User | null;
-    profile: Profile | null;
-    session: Session | null;
-    loading: boolean;
-    isConfigured: boolean;
-    signUp: (email: string, password: string, displayName?: string) => Promise<{ error: AuthError | null }>;
-    signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
-    signOut: () => Promise<void>;
-    updateProfile: (updates: Partial<Pick<Profile, 'username' | 'display_name'>>) => Promise<{ error: Error | null }>;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+import { AuthContext, type AuthContextType } from './useAuth';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [profile, setProfile] = useState<Profile | null>(null);
     const [session, setSession] = useState<Session | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(() => Boolean(supabase));
     const isConfigured = isSupabaseConfigured();
 
     // Fetch user profile from database
@@ -46,7 +33,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Initialize auth state
     useEffect(() => {
         if (!supabase) {
-            setLoading(false);
             return;
         }
 
@@ -167,12 +153,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             {children}
         </AuthContext.Provider>
     );
-}
-
-export function useAuth() {
-    const context = useContext(AuthContext);
-    if (context === undefined) {
-        throw new Error('useAuth must be used within an AuthProvider');
-    }
-    return context;
 }

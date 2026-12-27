@@ -3,55 +3,74 @@ customHeaders:
     headers:
       - key: Strict-Transport-Security
         value: max-age=63072000; includeSubDomains; preload
+      # ENFORCED policy (self-hosted fonts, no unsafe-inline/unsafe-eval scripts).
       - key: Content-Security-Policy
         value: >-
           default-src 'self';
-          script-src 'self' 'unsafe-inline' 'unsafe-eval';
-          style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
-          font-src 'self' https://fonts.gstatic.com data:;
-          img-src 'self' data: blob: https:;
-          connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.supabase.co;
+          script-src 'self' 'wasm-unsafe-eval';
+          style-src 'self' 'unsafe-inline';
+          font-src 'self' data:;
+          img-src 'self' data: blob: https://*.supabase.co;
+          connect-src 'self' https://*.supabase.co wss://*.supabase.co;
+          worker-src 'self' blob:;
           frame-src 'none';
           object-src 'none';
           base-uri 'self';
           form-action 'self';
           frame-ancestors 'none';
+          upgrade-insecure-requests
+      # STRICT candidate policy, report-only. Watch the browser console for
+      # violations, fix them, then promote this to the enforced header above.
+      - key: Content-Security-Policy-Report-Only
+        value: >-
+          default-src 'none';
+          script-src 'self' 'wasm-unsafe-eval';
+          script-src-attr 'none';
+          style-src 'self';
+          style-src-attr 'unsafe-inline';
+          font-src 'self' data:;
+          img-src 'self' data: blob: https://*.supabase.co;
+          connect-src 'self' https://*.supabase.co wss://*.supabase.co;
+          worker-src 'self' blob:;
+          manifest-src 'self';
+          frame-src 'none';
+          object-src 'none';
+          base-uri 'none';
+          form-action 'self';
+          frame-ancestors 'none';
           upgrade-insecure-requests;
-          block-all-mixed-content
+          require-trusted-types-for 'script'
       - key: X-Frame-Options
         value: DENY
       - key: X-Content-Type-Options
         value: nosniff
-      - key: X-XSS-Protection
-        value: '1; mode=block'
       - key: Referrer-Policy
         value: strict-origin-when-cross-origin
+      # accelerometer / gyroscope are allowed for our own origin so the
+      # maze tilt controls (DeviceOrientation) can work.
       - key: Permissions-Policy
         value: >-
-          accelerometer=(),
+          accelerometer=(self),
+          gyroscope=(self),
+          magnetometer=(self),
           ambient-light-sensor=(),
           autoplay=(),
           battery=(),
           camera=(),
-          cross-origin-isolated=(),
           display-capture=(),
           document-domain=(),
           encrypted-media=(),
-          execution-while-not-rendered=(),
-          execution-while-out-of-viewport=(),
           fullscreen=(self),
           geolocation=(),
-          gyroscope=(),
-          keyboard-map=(),
-          magnetometer=(),
+          hid=(),
+          idle-detection=(),
+          interest-cohort=(),
           microphone=(),
           midi=(),
-          navigation-override=(),
           payment=(),
-          picture-in-picture=(),
           publickey-credentials-get=(),
-          screen-wake-lock=(),
-          sync-xhr=(),
+          screen-wake-lock=(self),
+          serial=(),
           usb=(),
           web-share=(),
           xr-spatial-tracking=()
@@ -67,37 +86,32 @@ customHeaders:
         value: noopen
       - key: X-Permitted-Cross-Domain-Policies
         value: none
-      - key: Expect-CT
-        value: max-age=86400, enforce
-      - key: X-Powered-By
-        value: Vite
       - key: X-Robots-Tag
         value: index, follow, max-image-preview:large
-      - key: X-Stack
-        value: React/TS/Vite/Supabase
-      - key: X-Note
-        value: /s
+      # --- For the curious (see /sec and /.well-known/security.txt) ---
+      - key: Link
+        value: '</.well-known/security.txt>; rel="security-policy"'
+      - key: X-Security-Contact
+        value: eric@medev.ai
+      - key: X-Hacker-Notice
+        value: Nice headers, huh? Try /sec. Report bugs, get glory.
+      - key: X-Clue-5
+        value: dHdpY2U=
 
   - pattern: '*.js'
     headers:
       - key: Cache-Control
         value: public, max-age=31536000, immutable
-      - key: X-Asset-Type
-        value: js
 
   - pattern: '*.css'
     headers:
       - key: Cache-Control
         value: public, max-age=31536000, immutable
-      - key: X-Asset-Type
-        value: css
 
   - pattern: '*.woff2'
     headers:
       - key: Cache-Control
         value: public, max-age=31536000, immutable
-      - key: X-Asset-Type
-        value: font
 
   - pattern: '*.woff'
     headers:
@@ -133,8 +147,6 @@ customHeaders:
     headers:
       - key: Cache-Control
         value: public, max-age=0, must-revalidate
-      - key: X-Content-Type-Options
-        value: nosniff
       - key: Content-Type
         value: text/html; charset=utf-8
 
@@ -142,8 +154,6 @@ customHeaders:
     headers:
       - key: Cache-Control
         value: public, max-age=0, must-revalidate
-      - key: X-App-Version
-        value: '1.0.0'
 
   - pattern: '/puzzles/*'
     headers:
@@ -163,3 +173,12 @@ customHeaders:
         value: public, max-age=300, stale-while-revalidate=600
       - key: Content-Type
         value: application/json; charset=utf-8
+
+  - pattern: '/.well-known/*'
+    headers:
+      - key: Content-Type
+        value: text/plain; charset=utf-8
+      - key: Cache-Control
+        value: public, max-age=3600
+      - key: Access-Control-Allow-Origin
+        value: '*'
